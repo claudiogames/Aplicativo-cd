@@ -1,0 +1,2639 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grendene — Identificação e Gestão de Operadores</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Fontes Inter e JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <!-- SDK de Dados com fallback automático -->
+    <script
+        id="cloudClientScript"
+        src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"
+        onload="handleCloudClientReady()"
+        onerror="loadCloudClientFallback()"
+    ></script>
+
+    <!-- SheetJS (XLSX) para importação e exportação de planilhas -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        :root {
+            --bg-main: #f4f6f9;
+            --bg-card: #ffffff;
+            --bg-subtle: #f8fafc;
+            --bg-header: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-line: #e2e8f0;
+            --accent: #004a8f;
+            --accent-hover: #003566;
+            --accent-tint: rgba(0, 74, 143, 0.1);
+            --input-bg: #ffffff;
+        }
+
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+        }
+
+        .surface {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-line);
+            min-width: 0;
+        }
+
+        .surface-subtle {
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-line);
+            min-width: 0;
+        }
+
+        .top-bar {
+            background-color: var(--bg-header);
+            border-bottom: 1px solid var(--border-line);
+            max-width: 100%;
+        }
+
+        .clean-input {
+            background-color: var(--input-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-line);
+            min-width: 0;
+        }
+
+        .clean-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-tint);
+        }
+
+        .btn-primary {
+            background-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        @keyframes scanLaser {
+            0%, 100% { top: 16%; opacity: 0.45; }
+            50% { top: 84%; opacity: 1; }
+        }
+
+        .scanner-laser {
+            position: absolute;
+            left: 10%;
+            right: 10%;
+            height: 2px;
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef4444, 0 0 14px rgba(239, 68, 68, 0.75);
+            animation: scanLaser 2s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes flashFound {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+            100% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+        }
+
+        .flash-found {
+            animation: flashFound 0.7s ease-out;
+        }
+
+        @keyframes flashMissing {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+            100% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+        }
+
+        .flash-missing {
+            animation: flashMissing 0.7s ease-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+    <!-- CABEÇALHO MINIMALISTA E RESPONSIVO -->
+    <header class="top-bar sticky top-0 z-30 w-full">
+        <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 min-w-0">
+            <!-- Logo Grendene + Título -->
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="bg-white px-2 py-1 rounded-xl border border-slate-200 flex-shrink-0 flex items-center justify-center">
+                    <img
+                        id="logoGrendene"
+                        src="https://sindcalf.org.br/wp-content/uploads/2017/06/grendene.jpg"
+                        alt="Grendene"
+                        class="h-7 sm:h-9 w-auto object-contain"
+                        onerror="handleLogoFallback(this)"
+                    >
+                    <span id="logoGrendeneText" class="hidden px-1.5 py-0.5 text-xs font-extrabold tracking-wider text-[#004a8f]">
+                        GRENDENE
+                    </span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <h1 class="font-bold text-sm sm:text-base tracking-tight truncate">Controle de Crachás</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-blue-600/10 text-blue-600 flex-shrink-0">
+                            8 DÍGITOS
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs truncate" style="color: var(--text-secondary);">Leitura automática e gestão de operadores</p>
+                </div>
+            </div>
+
+            <!-- Status e Ações Rápidas -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                <button
+                    type="button"
+                    onclick="syncEmployees(true)"
+                    id="statusIndicatorBtn"
+                    title="Sincronizar base de colaboradores"
+                    class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 transition cursor-pointer"
+                >
+                    <span id="statusDot" class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></span>
+                    <span id="statusLabel" class="truncate max-w-[82px] sm:max-w-none">Sincronizando</span>
+                    <i id="statusSpinner" data-lucide="refresh-cw" class="w-3.5 h-3.5 flex-shrink-0" style="color: var(--text-muted);"></i>
+                </button>
+
+                <button
+                    type="button"
+                    onclick="toggleAutoFocus()"
+                    id="autoFocusBtn"
+                    title="Foco automático no leitor"
+                    class="hidden md:flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 transition cursor-pointer"
+                >
+                    <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-500"></i>
+                    <span>Foco:</span>
+                    <span id="autoFocusBadge" class="font-mono font-bold text-emerald-500">ON</span>
+                </button>
+
+                <button
+                    type="button"
+                    onclick="toggleSound()"
+                    id="soundBtn"
+                    title="Ativar ou desativar som do bip"
+                    class="p-2 rounded-xl surface-subtle hover:opacity-90 transition cursor-pointer"
+                >
+                    <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4 text-blue-500"></i>
+                </button>
+
+                <button
+                    type="button"
+                    onclick="openSettingsModal()"
+                    title="Regras de prefixo e base"
+                    class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold btn-primary hover:opacity-95 flex items-center gap-1.5 transition cursor-pointer"
+                >
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Regras</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVEGAÇÃO PRINCIPAL (LEITURA / BIPADOR, GESTÃO E DASHBOARD) -->
+        <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 overflow-x-auto border-t min-w-0" style="border-color: var(--border-line);">
+            <div class="flex gap-1 min-w-0">
+                <button
+                    type="button"
+                    onclick="switchTab('leitura')"
+                    id="nav-leitura"
+                    class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-blue-600 text-blue-600 whitespace-nowrap cursor-pointer"
+                >
+                    <i data-lucide="barcode" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Leitura / Bipador</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="switchTab('gestao')"
+                    id="nav-gestao"
+                    class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer"
+                    style="color: var(--text-secondary);"
+                >
+                    <i data-lucide="users" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Gestão</span>
+                    <span id="navOperadoresCount" class="px-1.5 py-0.5 text-[11px] font-mono font-bold rounded-full surface-subtle">0</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="switchTab('dashboard')"
+                    id="nav-dashboard"
+                    class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer"
+                    style="color: var(--text-secondary);"
+                >
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Dashboard</span>
+                </button>
+            </div>
+
+            <div class="hidden lg:flex items-center gap-2 text-xs py-2 flex-shrink-0" style="color: var(--text-muted);">
+                <span>Busca automática ativa</span>
+                <span>•</span>
+                <span id="ruleSummaryText" class="font-mono">8 dígitos • sem "1" final</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- NOTIFICAÇÕES -->
+    <div id="toastStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-3 sm:px-0 pointer-events-none"></div>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 min-w-0">
+
+        <!-- =============================================================== -->
+        <!-- TELA 1: LEITURA / BIPADOR                                       -->
+        <!-- =============================================================== -->
+        <section id="screen-leitura" class="space-y-6 min-w-0">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
+
+                <!-- COLUNA ESQUERDA: BIPADOR AUTOMÁTICO (5 cols) -->
+                <div class="lg:col-span-5 space-y-4 min-w-0">
+                    <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <span class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 truncate" style="color: var(--accent);">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
+                                Bipador Automático
+                            </span>
+                            <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full surface-subtle flex-shrink-0" style="color: var(--text-secondary);">
+                                Busca imediata
+                            </span>
+                        </div>
+
+                        <form onsubmit="handleImmediateFormSubmit(event)" class="space-y-3">
+                            <div class="relative min-w-0">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                    <i data-lucide="scan-line" class="w-5 h-5" style="color: var(--text-muted);"></i>
+                                </span>
+                                <input
+                                    type="text"
+                                    id="scannerInput"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                    oninput="handleScannerFieldInput(this.value)"
+                                    onkeydown="handleScannerFieldKeyDown(event)"
+                                    placeholder="Bipe ou digite o crachá..."
+                                    class="clean-input w-full pl-11 pr-10 py-3.5 rounded-xl font-mono text-base sm:text-lg font-bold tracking-wider transition"
+                                >
+                                <button
+                                    type="button"
+                                    onclick="clearScannerField()"
+                                    title="Limpar campo"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer"
+                                    style="color: var(--text-muted);"
+                                >
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                id="btnToggleCamera"
+                                onclick="toggleCameraScanner()"
+                                class="w-full py-3 px-4 rounded-xl text-sm font-semibold surface-subtle hover:opacity-90 flex items-center justify-center gap-2 transition cursor-pointer"
+                            >
+                                <i data-lucide="camera" class="w-4 h-4 text-blue-500"></i>
+                                <span id="btnCameraLabel">Bipar pela Câmera</span>
+                            </button>
+                        </form>
+
+                        <!-- CÂMERA INTEGRADA -->
+                        <div id="cameraBox" class="hidden pt-3 border-t space-y-2.5 min-w-0" style="border-color: var(--border-line);">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold flex items-center gap-1.5 truncate">
+                                    <i data-lucide="video" class="w-4 h-4 text-red-500 flex-shrink-0"></i>
+                                    Aponte para o código de barras
+                                </span>
+                                <div class="flex items-center gap-1.5 flex-shrink-0">
+                                    <button
+                                        type="button"
+                                        id="btnFlash"
+                                        onclick="toggleCameraFlash()"
+                                        class="hidden text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Flash
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="stopCameraScanner()"
+                                        class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-500/15 text-red-500 cursor-pointer"
+                                    >
+                                        Fechar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="relative rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center w-full">
+                                <video id="cameraPreview" class="w-full h-full object-cover" playsinline muted></video>
+                                <div class="scanner-laser"></div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]" style="color: var(--text-muted);">
+                                <span id="cameraStatusCaption" class="font-mono">Leitura contínua ativa</span>
+                                <label class="font-semibold text-blue-500 hover:underline cursor-pointer flex items-center gap-1">
+                                    <i data-lucide="image" class="w-3.5 h-3.5"></i> Foto do código
+                                    <input type="file" accept="image/*" capture="environment" onchange="handlePhotoBarcode(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- DIAGNÓSTICO DE NORMALIZAÇÃO (8 DÍGITOS) -->
+                        <div class="pt-3 border-t grid grid-cols-2 gap-2.5 min-w-0" style="border-color: var(--border-line);">
+                            <div class="surface-subtle p-3 rounded-xl">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider truncate" style="color: var(--text-muted);">Código Lido</span>
+                                <span id="readRawValue" class="font-mono text-sm font-bold truncate block mt-0.5">—</span>
+                            </div>
+                            <div class="surface-subtle p-3 rounded-xl">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-emerald-500 truncate">Matrícula (8 dígitos)</span>
+                                <span id="readCleanValue" class="font-mono text-sm font-extrabold text-emerald-500 truncate block mt-0.5">—</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TESTES RÁPIDOS DE BIPAGEM -->
+                    <div class="surface rounded-2xl p-4 shadow-2xs space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Simular Bipagem</span>
+                            <span class="text-[11px]" style="color: var(--text-muted);">Busca instantânea</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="triggerImmediateScan('139322901')" class="text-xs font-mono px-2.5 py-1.5 rounded-lg surface-subtle hover:border-blue-500 transition cursor-pointer">
+                                139322901
+                            </button>
+                            <button type="button" onclick="triggerImmediateScan('139235551')" class="text-xs font-mono px-2.5 py-1.5 rounded-lg surface-subtle hover:border-blue-500 transition cursor-pointer">
+                                139235551
+                            </button>
+                            <button type="button" onclick="triggerImmediateScan('GR13929820')" class="text-xs font-mono px-2.5 py-1.5 rounded-lg surface-subtle hover:border-blue-500 transition cursor-pointer">
+                                GR13929820
+                            </button>
+                            <button type="button" onclick="triggerImmediateScan('00998877')" class="text-xs font-mono px-2.5 py-1.5 rounded-lg surface-subtle hover:border-amber-500 transition cursor-pointer">
+                                00998877 (Não cad.)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- COLUNA DIREITA: FICHA DO OPERADOR IDENTIFICADO (7 cols) -->
+                <div class="lg:col-span-7 flex flex-col min-w-0">
+                    <div id="operatorResultCard" class="surface rounded-2xl p-5 sm:p-8 shadow-2xs flex-1 flex flex-col justify-between min-h-[320px]">
+
+                        <!-- ESTADO INICIAL -->
+                        <div id="viewIdle" class="my-auto text-center py-6 space-y-3">
+                            <div class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center surface-subtle">
+                                <i data-lucide="id-card" class="w-8 h-8" style="color: var(--accent);"></i>
+                            </div>
+                            <h2 class="text-lg sm:text-xl font-bold">Aguardando Bipagem do Crachá</h2>
+                            <p class="text-xs sm:text-sm max-w-md mx-auto" style="color: var(--text-secondary);">
+                                Assim que o leitor ou câmera capturar o código de 8 dígitos, o nome, matrícula, função, lotação, nível e habilidades aparecem automaticamente.
+                            </p>
+                        </div>
+
+                        <!-- ESTADO IDENTIFICADO -->
+                        <div id="viewFound" class="hidden space-y-5 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b" style="border-color: var(--border-line);">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    COLABORADOR IDENTIFICADO
+                                </span>
+                                <span id="foundLevelPill" class="px-3 py-1 rounded-full text-xs font-mono font-bold surface-subtle" style="color: var(--accent);">
+                                    Nível 0
+                                </span>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
+                                <div
+                                    id="foundInitialsBox"
+                                    class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-xl sm:text-2xl font-extrabold text-white flex-shrink-0 btn-primary"
+                                >
+                                    GR
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Nome do Colaborador</span>
+                                    <h2 id="foundOperatorName" class="text-xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words mt-0.5">
+                                        —
+                                    </h2>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 min-w-0">
+                                <div class="surface-subtle p-4 rounded-xl">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider block" style="color: var(--text-muted);">Matrícula</span>
+                                    <span id="foundOperatorMatricula" class="font-mono text-xl sm:text-2xl font-extrabold mt-1 block" style="color: var(--accent);">—</span>
+                                </div>
+                                <div class="surface-subtle p-4 rounded-xl sm:col-span-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider block" style="color: var(--text-muted);">Função / Cargo</span>
+                                    <span id="foundOperatorFuncao" class="text-base sm:text-xl font-bold mt-1 block break-words">—</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 min-w-0">
+                                <div class="surface-subtle p-4 rounded-xl">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider block" style="color: var(--text-muted);">Lotação</span>
+                                    <span id="foundOperatorLotacao" class="text-sm font-semibold mt-1 block break-words">—</span>
+                                </div>
+                                <div class="surface-subtle p-4 rounded-xl">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider block" style="color: var(--text-muted);">Nível do Operador</span>
+                                    <span id="foundOperatorLevelDesc" class="text-sm font-bold mt-1 block">—</span>
+                                </div>
+                            </div>
+
+                            <!-- HABILIDADES DO OPERADOR -->
+                            <div class="space-y-2.5 pt-1 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted);">
+                                        Habilidades Cadastradas
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onclick="openCurrentOperatorInManagement()"
+                                        class="text-xs font-semibold text-blue-500 hover:underline flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                                        Gerenciar nível e habilidades
+                                    </button>
+                                </div>
+                                <div id="foundSkillsList" class="flex flex-wrap gap-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- ESTADO NÃO ENCONTRADO -->
+                        <div id="viewNotFound" class="hidden space-y-5 min-w-0">
+                            <div class="flex items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--border-line);">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                                    <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                                    MATRÍCULA NÃO ENCONTRADA
+                                </span>
+                                <span class="text-xs font-mono" style="color: var(--text-muted);">8 dígitos</span>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <p class="text-xs sm:text-sm" style="color: var(--text-secondary);">
+                                    Nenhuma ocorrência encontrada para a matrícula normalizada:
+                                </p>
+                                <span id="missingMatriculaValue" class="font-mono text-xl font-extrabold px-3.5 py-1.5 rounded-xl surface-subtle text-amber-500">
+                                    —
+                                </span>
+                            </div>
+
+                            <div class="surface-subtle p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <p class="text-xs" style="color: var(--text-secondary);">
+                                    Deseja cadastrar este operador e preencher seu nível e habilidades agora?
+                                </p>
+                                <button
+                                    type="button"
+                                    onclick="openMissingOperatorInManagement()"
+                                    class="btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
+                                >
+                                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                    Ir para Gestão
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TELA 2: GESTÃO (NÍVEL, HABILIDADES E OPERADORES)                -->
+        <!-- =============================================================== -->
+        <section id="screen-gestao" class="hidden space-y-6 min-w-0">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
+
+                <!-- COLUNA ESQUERDA: LISTA E BUSCA DE OPERADORES (5 cols) -->
+                <div class="lg:col-span-5 space-y-4 min-w-0">
+                    <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <h2 class="font-bold text-base flex items-center gap-2 truncate">
+                                <i data-lucide="users" class="w-5 h-5 flex-shrink-0" style="color: var(--accent);"></i>
+                                Operadores
+                            </h2>
+                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                                <button
+                                    type="button"
+                                    onclick="syncEmployees(true)"
+                                    title="Sincronizar operadores"
+                                    class="px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center gap-1 cursor-pointer"
+                                >
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
+                                    <span class="hidden sm:inline">Sincronizar</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="prepareNewOperatorForm()"
+                                    class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-primary flex items-center gap-1 cursor-pointer"
+                                >
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="relative min-w-0">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3" style="color: var(--text-muted);"></i>
+                            <input
+                                type="text"
+                                id="mgmtSearchInput"
+                                oninput="renderManagementList()"
+                                placeholder="Buscar por matrícula, nome ou habilidade..."
+                                class="clean-input w-full pl-10 pr-3 py-2 rounded-xl text-sm"
+                            >
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <label class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-500"></i>
+                                Importar Planilha
+                                <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="handleImportSpreadsheet(event)" class="hidden">
+                            </label>
+                            <button
+                                type="button"
+                                onclick="exportOperatorsXLSX()"
+                                class="py-2 px-3 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                                <i data-lucide="download" class="w-3.5 h-3.5 text-blue-500"></i> Exportar .XLSX
+                            </button>
+                        </div>
+
+                        <div id="mgmtOperatorsList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- COLUNA DIREITA: GESTÃO DE DADOS, NÍVEL E HABILIDADES (7 cols) -->
+                <div class="lg:col-span-7 space-y-6 min-w-0">
+                    <form id="managementForm" onsubmit="handleSaveOperatorManagement(event)" class="surface rounded-2xl p-4 sm:p-6 shadow-2xs space-y-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--border-line);">
+                            <div class="min-w-0">
+                                <span id="mgmtModeLabel" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+                                    Cadastro / Edição
+                                </span>
+                                <h2 id="mgmtEditorHeading" class="text-lg sm:text-xl font-bold truncate">
+                                    Dados, Nível e Habilidades do Operador
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                id="btnDeleteOperator"
+                                onclick="deleteSelectedOperator()"
+                                class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center gap-1 cursor-pointer"
+                            >
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Excluir
+                            </button>
+                        </div>
+
+                        <input type="hidden" id="mgmtOriginalMatricula">
+
+                        <!-- DADOS BÁSICOS -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Matrícula (8 dígitos) *</label>
+                                <input
+                                    type="text"
+                                    id="mgmtMatricula"
+                                    required
+                                    maxlength="12"
+                                    onblur="this.value = normalizeBadgeToEightDigits(this.value)"
+                                    placeholder="Ex: 13932290"
+                                    class="clean-input w-full px-3.5 py-2.5 rounded-xl font-mono text-sm font-bold"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Nome Completo *</label>
+                                <input
+                                    type="text"
+                                    id="mgmtNome"
+                                    required
+                                    placeholder="Ex: ABRAAO SANTOS ROCHA"
+                                    class="clean-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Função / Cargo *</label>
+                                <input
+                                    type="text"
+                                    id="mgmtFuncao"
+                                    required
+                                    placeholder="Ex: 0530 - Ajudante de Expedição"
+                                    class="clean-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Lotação</label>
+                                <input
+                                    type="text"
+                                    id="mgmtLotacao"
+                                    placeholder="Ex: 781 - Expedição Fabrica 08 1º Turno"
+                                    class="clean-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                >
+                            </div>
+                        </div>
+
+                        <!-- NÍVEL GERAL DO OPERADOR (0 A 4) -->
+                        <div class="surface-subtle p-4 rounded-2xl space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
+                                    <i data-lucide="award" class="w-4 h-4"></i>
+                                    Nível do Operador
+                                </label>
+                                <span id="mgmtLevelBadge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg btn-primary">
+                                    Nível 0 — Sem atuação
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-5 gap-2">
+                                <button type="button" onclick="setOperatorLevel(0)" data-level-btn="0" class="level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer">0</button>
+                                <button type="button" onclick="setOperatorLevel(1)" data-level-btn="1" class="level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer">1</button>
+                                <button type="button" onclick="setOperatorLevel(2)" data-level-btn="2" class="level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer">2</button>
+                                <button type="button" onclick="setOperatorLevel(3)" data-level-btn="3" class="level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer">3</button>
+                                <button type="button" onclick="setOperatorLevel(4)" data-level-btn="4" class="level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer">4</button>
+                            </div>
+                            <input type="hidden" id="mgmtNivelGeral" value="0">
+
+                            <p id="mgmtLevelLegend" class="text-xs" style="color: var(--text-secondary);">
+                                0 — Sem atuação: ainda não executou ou não está habilitado no posto.
+                            </p>
+                        </div>
+
+                        <!-- HABILIDADES OPERACIONAIS (0 A 4 + ADICIONAR NOVA) -->
+                        <div class="space-y-3">
+                            <div>
+                                <h3 class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
+                                    <i data-lucide="wrench" class="w-4 h-4"></i>
+                                    Habilidades do Operador (0 a 4)
+                                </h3>
+                                <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">
+                                    0: Não faz • 1: Iniciante • 2: Em evolução • 3: Apto • 4: Referência
+                                </p>
+                            </div>
+
+                            <div id="skillsMatrixContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+                            <!-- Adicionar Nova Habilidade Personalizada -->
+                            <div class="surface-subtle p-3.5 rounded-xl flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                                <input
+                                    type="text"
+                                    id="newSkillNameInput"
+                                    placeholder="Nova habilidade (ex.: Conferência de Carga)"
+                                    class="clean-input flex-1 px-3 py-2 rounded-xl text-xs sm:text-sm"
+                                >
+                                <button
+                                    type="button"
+                                    onclick="addCustomSkill()"
+                                    class="px-3.5 py-2 rounded-xl text-xs font-semibold surface hover:opacity-90 flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
+                                >
+                                    <i data-lucide="plus-circle" class="w-4 h-4 text-blue-500"></i>
+                                    Adicionar Habilidade
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-end gap-3 pt-3 border-t" style="border-color: var(--border-line);">
+                            <button
+                                type="button"
+                                onclick="prepareNewOperatorForm()"
+                                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold surface-subtle cursor-pointer"
+                            >
+                                Limpar Campos
+                            </button>
+                            <button
+                                type="submit"
+                                class="btn-primary px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer"
+                            >
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                                Salvar Nível e Habilidades
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TELA 3: DASHBOARD OPERACIONAL                                   -->
+        <!-- =============================================================== -->
+        <section id="screen-dashboard" class="hidden space-y-6 min-w-0">
+            <!-- FILTROS DO DASHBOARD -->
+            <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
+                        <i data-lucide="filter" class="w-4 h-4"></i>
+                        Filtros do Dashboard
+                    </span>
+                    <button
+                        type="button"
+                        onclick="resetDashboardFilters()"
+                        class="text-xs font-semibold text-blue-500 hover:underline cursor-pointer"
+                    >
+                        Limpar filtros
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Lotação</label>
+                        <select id="dashFilterLotacao" onchange="renderDashboard()" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm">
+                            <option value="">Todas as lotações</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Função / Cargo</label>
+                        <select id="dashFilterFuncao" onchange="renderDashboard()" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm">
+                            <option value="">Todas as funções</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Habilidade</label>
+                        <select id="dashFilterSkill" onchange="renderDashboard()" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm">
+                            <option value="">Todas as habilidades</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Nível mínimo</label>
+                        <select id="dashFilterMinLevel" onchange="renderDashboard()" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm">
+                            <option value="0">Qualquer nível (0+)</option>
+                            <option value="1">Nível 1+ (Iniciante+)</option>
+                            <option value="2">Nível 2+ (Em evolução+)</option>
+                            <option value="3">Nível 3+ (Apto / Referência)</option>
+                            <option value="4">Nível 4 (Referência)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARDS DE KPI -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="surface rounded-2xl p-5 shadow-2xs space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted);">Colaboradores</span>
+                        <span class="p-2 rounded-xl bg-blue-600/10 text-blue-600">
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                    <p id="kpiTotalOperators" class="font-mono text-2xl sm:text-3xl font-extrabold">0</p>
+                    <p id="kpiTotalSub" class="text-xs" style="color: var(--text-secondary);">Base filtrada</p>
+                </div>
+
+                <div class="surface rounded-2xl p-5 shadow-2xs space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted);">Aptos (Nível &ge; 3)</span>
+                        <span class="p-2 rounded-xl bg-emerald-500/15 text-emerald-500">
+                            <i data-lucide="badge-check" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                    <p id="kpiAptosCount" class="font-mono text-2xl sm:text-3xl font-extrabold text-emerald-500">0</p>
+                    <p id="kpiAptosPercent" class="text-xs" style="color: var(--text-secondary);">0% do grupo filtrado</p>
+                </div>
+
+                <div class="surface rounded-2xl p-5 shadow-2xs space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted);">Em Evolução (1-2)</span>
+                        <span class="p-2 rounded-xl bg-amber-500/15 text-amber-500">
+                            <i data-lucide="trending-up" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                    <p id="kpiTrainingCount" class="font-mono text-2xl sm:text-3xl font-extrabold text-amber-500">0</p>
+                    <p id="kpiTrainingSub" class="text-xs" style="color: var(--text-secondary);">Níveis 1 e 2</p>
+                </div>
+
+                <div class="surface rounded-2xl p-5 shadow-2xs space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted);">Gargalo de Habilidade</span>
+                        <span class="p-2 rounded-xl bg-red-500/15 text-red-500">
+                            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                    <p id="kpiCriticalSkillName" class="text-base sm:text-lg font-extrabold truncate text-red-500">—</p>
+                    <p id="kpiCriticalSkillSub" class="text-xs" style="color: var(--text-secondary);">Menor nº de aptos (Nv &ge; 3)</p>
+                </div>
+            </div>
+
+            <!-- GRÁFICOS: NÍVEL E COBERTURA POR HABILIDADE -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
+                <div class="lg:col-span-5 surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4" style="color: var(--accent);"></i>
+                            Distribuição por Nível (0 a 4)
+                        </h3>
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted);">
+                            <path d="M3 3v18h18"></path>
+                            <path d="M7 16v-5"></path>
+                            <path d="M12 16V7"></path>
+                            <path d="M17 16v-8"></path>
+                        </svg>
+                    </div>
+                    <div id="chartLevelDistribution" class="space-y-3"></div>
+                </div>
+
+                <div class="lg:col-span-7 surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                            <i data-lucide="wrench" class="w-4 h-4" style="color: var(--accent);"></i>
+                            Cobertura por Habilidade
+                        </h3>
+                        <div class="flex items-center gap-3 text-[11px] font-semibold">
+                            <span class="inline-flex items-center gap-1 text-emerald-500">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span> Aptos (3-4)
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-amber-500">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-amber-500"></span> Treino (1-2)
+                            </span>
+                        </div>
+                    </div>
+                    <div id="chartSkillCoverage" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- LOTAÇÃO E FUNÇÃO -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 min-w-0">
+                <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-4 h-4" style="color: var(--accent);"></i>
+                        Distribuição por Lotação
+                    </h3>
+                    <div id="chartLotacaoBreakdown" class="space-y-2.5"></div>
+                </div>
+
+                <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <i data-lucide="briefcase" class="w-4 h-4" style="color: var(--accent);"></i>
+                        Distribuição por Função / Cargo
+                    </h3>
+                    <div id="chartFuncaoBreakdown" class="space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- TABELA FILTRADA -->
+            <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <i data-lucide="list-checks" class="w-4 h-4" style="color: var(--accent);"></i>
+                        Operadores no Filtro Atual
+                        <span id="dashFilteredCount" class="px-2 py-0.5 text-xs font-mono font-bold rounded-full surface-subtle">0</span>
+                    </h3>
+                </div>
+
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 surface z-10">
+                            <tr class="border-b text-[11px] uppercase" style="border-color: var(--border-line); color: var(--text-muted);">
+                                <th class="py-2.5 px-3">Matrícula</th>
+                                <th class="py-2.5 px-3">Nome</th>
+                                <th class="py-2.5 px-3">Função</th>
+                                <th class="py-2.5 px-3">Lotação</th>
+                                <th class="py-2.5 px-3">Nível</th>
+                                <th class="py-2.5 px-3">Habilidades</th>
+                                <th class="py-2.5 px-3 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashOperatorsTableBody" class="divide-y text-xs sm:text-sm" style="border-color: var(--border-line);"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL DE REGRAS DE PREFIXO E BASE -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="surface rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl space-y-5 my-8">
+            <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-line);">
+                <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-5 h-5" style="color: var(--accent);"></i>
+                    Regras de Crachá (8 Dígitos) e Base
+                </h2>
+                <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg surface-subtle cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent);">Normalização do Código</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-center justify-between p-3 rounded-xl surface-subtle cursor-pointer">
+                        <span class="text-xs font-semibold">Remover "1" final (ex.: 139322901 → 13932290)</span>
+                        <input type="checkbox" id="optStripTrailingOne" onchange="refreshSettingsPreview()" class="w-4 h-4 accent-blue-600 cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between p-3 rounded-xl surface-subtle cursor-pointer">
+                        <span class="text-xs font-semibold">Padronizar em 8 dígitos numéricos</span>
+                        <input type="checkbox" id="optEightDigits" onchange="refreshSettingsPreview()" class="w-4 h-4 accent-blue-600 cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between p-3 rounded-xl surface-subtle cursor-pointer">
+                        <span class="text-xs font-semibold">Remover letras e símbolos</span>
+                        <input type="checkbox" id="optStripLetters" onchange="refreshSettingsPreview()" class="w-4 h-4 accent-blue-600 cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between p-3 rounded-xl surface-subtle cursor-pointer">
+                        <span class="text-xs font-semibold">Remover zeros à esquerda</span>
+                        <input type="checkbox" id="optStripLeadingZeros" onchange="refreshSettingsPreview()" class="w-4 h-4 accent-blue-600 cursor-pointer">
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Prefixos no início (separados por vírgula)</label>
+                        <input type="text" id="optCustomPrefixes" oninput="refreshSettingsPreview()" placeholder="GR, CR" class="clean-input w-full px-3 py-2 rounded-xl font-mono text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Testar código bipado</label>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="optTestCode" value="139322901" oninput="refreshSettingsPreview()" class="clean-input flex-1 px-3 py-2 rounded-xl font-mono text-xs">
+                            <span id="optTestResult" class="font-mono text-xs font-extrabold px-2.5 py-2 rounded-xl surface-subtle text-emerald-500">13932290</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3 pt-3 border-t" style="border-color: var(--border-line);">
+                <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent);">Origem de Dados</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold mb-1">URL do Projeto</label>
+                        <input type="text" id="optRemoteUrl" class="clean-input w-full px-3 py-2 rounded-xl font-mono text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Tabela</label>
+                        <input type="text" id="optRemoteTable" class="clean-input w-full px-3 py-2 rounded-xl font-mono text-xs">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-semibold mb-1">Chave Pública</label>
+                        <input type="text" id="optRemoteKey" class="clean-input w-full px-3 py-2 rounded-xl font-mono text-xs">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-line);">
+                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold surface-subtle cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" onclick="saveSettingsAndSync()" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="check" class="w-4 h-4"></i> Salvar e Aplicar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           CONFIGURAÇÃO INTERNA E DADOS INICIAIS GRENDENE
+           ===================================================================== */
+        const REMOTE_DEFAULTS = {
+            url: 'https://dylwhnsxjbeiukdmcupq.supabase.co',
+            key: 'sb_publishable_uZL-3Z0_a-X-ZjMhwRXC9w_RP8c754J',
+            table: 'colaboradores'
+        };
+
+        const PREFIX_DEFAULTS = {
+            removeLetters: true,
+            removeLeadingZeros: true,
+            stripTrailingOne: true,
+            normalizeEightDigits: true,
+            customPrefixes: 'GR, CR'
+        };
+
+        const DEFAULT_SKILLS = [
+            'Estufador de caixas',
+            'Empilhamento',
+            'Bipagem / Conferência',
+            'Sorter / Separação',
+            'Tratativa de exceções'
+        ];
+
+        const LEVEL_DESCRIPTIONS = {
+            0: '0 — Sem atuação: ainda não executou ou não está habilitado na atividade.',
+            1: '1 — Iniciante: conhece o básico e precisa de acompanhamento contínuo.',
+            2: '2 — Em evolução: executa a rotina, mas ainda ganha ritmo ou precisa de apoio em exceções.',
+            3: '3 — Apto: atua de forma autônoma, no padrão de qualidade e ritmo esperado.',
+            4: '4 — Referência: alta consistência, resolve exceções sozinho e apoia outros colegas.'
+        };
+
+        const SEED_OPERATORS = [
+            { matricula: '13932290', nome: 'ABRAAO SANTOS ROCHA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13923555', nome: 'ANTONIO LEANDRO ARAUJO SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2, 'Bipagem / Conferência': 2 } },
+            { matricula: '13929558', nome: 'BENEDITO DE PAULO TEIXEIRA RODRIGUES', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Sorter / Separação': 2 } },
+            { matricula: '13467810', nome: 'BENEDITO FARIAS DE SOUZA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Tratativa de exceções': 2 } },
+            { matricula: '13933696', nome: 'CARLOS LEVI ALVES COUTINHO', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2, 'Sorter / Separação': 2 } },
+            { matricula: '13931018', nome: 'DIELSON ALVES SALES', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13934954', nome: 'EMERSON DA SILVA NUNES', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2 } },
+            { matricula: '13248970', nome: 'ESMERALDO DE ABREU', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Estufador de caixas': 4, 'Bipagem / Conferência': 3, 'Tratativa de exceções': 3 } },
+            { matricula: '13421544', nome: 'FRANCISCO ANTONIO RODRIGUES OLIVEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13928406', nome: 'FRANCISCO BRUNO VIEIRA DO NASCIMENTO', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2, 'Bipagem / Conferência': 2 } },
+            { matricula: '13932365', nome: 'FRANCISCO CLAUDIO SOUSA DA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13934870', nome: 'FRANCISCO FELIPE DOS SANTOS AGUIAR', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13831239', nome: 'FRANCISCO RONES SOMBRA DE MESQUITA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Tratativa de exceções': 3 } },
+            { matricula: '13926710', nome: 'FRANCISCO SILVA BALBINO', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13933855', nome: 'FRANCISCO VANDERLEI DE SOUSA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2 } },
+            { matricula: '13698828', nome: 'IVAM ADELAIDE SOUZA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Bipagem / Conferência': 3, 'Estufador de caixas': 3 } },
+            { matricula: '13929543', nome: 'JOSE AIRTON DO NASCIMENTO PAIVA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13791391', nome: 'JOSE CLERTON DOS SANTOS', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13647064', nome: 'JOSE ESTENIO DE PAULO RODRIGUES', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Estufador de caixas': 4, 'Sorter / Separação': 3, 'Tratativa de exceções': 3 } },
+            { matricula: '13935197', nome: 'JOSE WILLIAM GOMES DOS SANTOS', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13934937', nome: 'LUIS EDUARDO ARAUJO VIEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2 } },
+            { matricula: '13922789', nome: 'RENAN ESTEVAM DE SOUSA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 2 } },
+            { matricula: '13931761', nome: 'WESLEY ARAUJO SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2 } },
+            { matricula: '13929820', nome: 'YENS FARRAPO MUNIZ', funcao: '0530 - Ajudante de Expedição', lotacao: '781 - Expedição Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Estufador de caixas': 4, 'Bipagem / Conferência': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13674621', nome: 'BENEDITO FERREIRA LOPES', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13873660', nome: 'EDSON VIANA LINHARES', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3, 'Bipagem / Conferência': 2 } },
+            { matricula: '13916745', nome: 'EDUARDO VIEIRA GOMES', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13684463', nome: 'ELTON PAIXAO', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13929123', nome: 'FRANCIS DA SILVA ARAUJO', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13914396', nome: 'FRANCISCO BRENO PEREIRA DE SOUSA', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13835800', nome: 'FRANCISCO DE JESUS MESQUITA PAIVA', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4, 'Tratativa de exceções': 4 } },
+            { matricula: '13917715', nome: 'FRANCISCO HERLITON VASCONCELOS', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13762806', nome: 'FRANCISCO IVO NASCIMENTO SILVA', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3, 'Bipagem / Conferência': 2 } },
+            { matricula: '13895036', nome: 'FRANCISCO LEONARDO RODRIGUES DE SOUSA', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13459601', nome: 'FRANCISCO REGIS DO NASCIMENTO DOS SANTOS', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13928113', nome: 'JOAO BRUNO CIALDINE', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13325893', nome: 'JOSE STENIO SABINO COELHO', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4 } },
+            { matricula: '13362292', nome: 'JOSE VALMIR ALVES RODRIGUES', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13917974', nome: 'LUCKIAN KEVIN GUILHERME AVELINO', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 2, habilidades: { 'Empilhamento': 2 } },
+            { matricula: '13929814', nome: 'LUIS ANDRO FERREIRA ELOI', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13356658', nome: 'MARCELO MENDES OLIVEIRA', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 4, habilidades: { 'Empilhamento': 4 } },
+            { matricula: '13921774', nome: 'RODRIGO DE OLIVEIRA VERAS', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13922701', nome: 'VICTOR NAEL NASCIMENTO DOS SANTOS', funcao: '0428 - Operador Empilhadeira', lotacao: '785 - Expedição Empilhamento F8 1º Turno', nivelGeral: 3, habilidades: { 'Empilhamento': 3 } },
+            { matricula: '13929520', nome: 'ALAN BRUNO ALVES OLIVEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 2 } },
+            { matricula: '13761758', nome: 'ALDIN LOURENCO MENDES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Estufador de caixas': 2 } },
+            { matricula: '13874387', nome: 'ALISON COELHO LOPES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13924808', nome: 'ALISSON DE MOURA NOBRE', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2, 'Bipagem / Conferência': 2 } },
+            { matricula: '13929879', nome: 'ANTONIO BRENO JULIO DO NASCIMENTO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13472976', nome: 'ANTONIO CLEITON PARENTE DE PAULA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Bipagem / Conferência': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13920908', nome: 'ANTONIO JHONE DA COSTA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13110170', nome: 'ANTONIO MARCIANO CORDEIRO DA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Sorter / Separação': 4, 'Estufador de caixas': 3, 'Tratativa de exceções': 3 } },
+            { matricula: '13735166', nome: 'ANTONIO SERGIO RIPARDO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13929466', nome: 'ARTHUR VICTOR DOS SANTOS AGOSTINHO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13424654', nome: 'CAETANO SILVA GABALIA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13934971', nome: 'CARLOS ANDRE COSTA DE SOUSA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13916815', nome: 'CARLOS ARISTIDES DA COSTA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13925780', nome: 'DANIEL DE SOUSA SALES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 2 } },
+            { matricula: '13926923', nome: 'DAVID DE MELLO JUNIOR', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Sorter / Separação': 2 } },
+            { matricula: '13934103', nome: 'DAVID RUAN LUIS BATISTA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13921479', nome: 'DEUSENIR SOUSA DE OLIVEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Bipagem / Conferência': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13807569', nome: 'DINO CESAR DE SOUSA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Tratativa de exceções': 2 } },
+            { matricula: '13764836', nome: 'EDVANDO MARQUES DA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13931732', nome: 'ERINEUDO RODRIGUES DA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2, 'Sorter / Separação': 2 } },
+            { matricula: '13199389', nome: 'FRANCISCO ARNALDO XIMENES GOMES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Sorter / Separação': 4, 'Bipagem / Conferência': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13931485', nome: 'FRANCISCO BRENO DO NASCIMENTO COSTA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13625474', nome: 'FRANCISCO ELIEZIO DA SILVA FIRMINO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13223510', nome: 'FRANCISCO EURIDES TEIXEIRA LIMA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Sorter / Separação': 4, 'Estufador de caixas': 3 } },
+            { matricula: '13930501', nome: 'FRANCISCO LUAN GAMILEIRA GOMES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13931644', nome: 'FRANCISCO MAICON DE SOUSA SEVERIANO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13925051', nome: 'FRANCISCO ROMANO DE CARVALHO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 2 } },
+            { matricula: '13922251', nome: 'FRANCISCO WELLINGTON DA SILVA MARQUES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13929222', nome: 'FRANCISCO WESLEY DE SOUSA OLIVEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13931776', nome: 'GABRIEL DE OLIVEIRA NASCIMENTO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Bipagem / Conferência': 3, 'Sorter / Separação': 2 } },
+            { matricula: '13931207', nome: 'HENDERSON JUAN DO NASCIMENTO DOS SANTOS', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13933595', nome: 'JOAO VITOR DOS SANTOS MADEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13651280', nome: 'JOSE DAVID RODRIGUES RIPARDO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Estufador de caixas': 3 } },
+            { matricula: '13218858', nome: 'JOSE EDILSON MACIEL DA ROCHA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Sorter / Separação': 4, 'Tratativa de exceções': 3 } },
+            { matricula: '13927029', nome: 'JOSE EMERSON DE SOUSA VERCOSA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13931752', nome: 'JOSE GILSON GOMES DE LIMA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13608579', nome: 'JOSE ROBERTO GADELHA FARIAS', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 4, habilidades: { 'Sorter / Separação': 4, 'Bipagem / Conferência': 3 } },
+            { matricula: '13933905', nome: 'JULIO FELIPE SOARES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13930012', nome: 'LEANDRO GOMES DOS SANTOS', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Bipagem / Conferência': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13928598', nome: 'LUCAS VASCONCELOS SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13929947', nome: 'LUIZ VITORIO DE MARIA FAUSTINO COSTA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2 } },
+            { matricula: '13928378', nome: 'MAICON VASCONCELOS DE OLIVEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13639996', nome: 'MANOEL CLAUDIO MARQUES JUNIOR', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13627652', nome: 'MARDONIO GOMES DE SOUSA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Estufador de caixas': 3, 'Sorter / Separação': 3 } },
+            { matricula: '13931749', nome: 'MATEUS ALVES TEIXEIRA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13933789', nome: 'PAULO EMANOEL DA SILVA RODRIGUES', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13931228', nome: 'PEDRO GABRIEL MELO LIMA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13933957', nome: 'RAIMUNDO MARNEI CAVALCANTE FILHO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Estufador de caixas': 2 } },
+            { matricula: '13918660', nome: 'RONIELE DE SOUSA SILVA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3, 'Bipagem / Conferência': 3 } },
+            { matricula: '13933995', nome: 'VICENTE DE PAULA BRITO DA SILVA JUNIOR', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13933715', nome: 'VICTOR BERNARDO SILVA DE SOUSA', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2 } },
+            { matricula: '13924856', nome: 'VICTOR SILVA DO NASCIMENTO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 3, habilidades: { 'Sorter / Separação': 3 } },
+            { matricula: '13932666', nome: 'VINICIUS PAIVA BERNARDO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Sorter / Separação': 2 } },
+            { matricula: '13932644', nome: 'YURI PEREIRA DA CONCEICAO', funcao: '0530 - Ajudante de Expedição', lotacao: '804 - Sorter Fabrica 08 1º Turno', nivelGeral: 2, habilidades: { 'Bipagem / Conferência': 2, 'Sorter / Separação': 2 } }
+        ];
+
+        const STORAGE_KEYS = {
+            REMOTE: 'grendene_remote_cfg_v2',
+            PREFIX: 'grendene_prefix_cfg_v4',
+            OPERATORS: 'grendene_operators_v2',
+            SKILLS_CATALOG: 'grendene_skills_catalog_v2',
+            SOUND: 'grendene_sound_v3'
+        };
+
+        let remoteCfg = { ...REMOTE_DEFAULTS };
+        let prefixCfg = { ...PREFIX_DEFAULTS };
+        let cloudClient = null;
+        let operators = [];
+        let skillCatalog = [...DEFAULT_SKILLS];
+        let draftSkills = {};
+        let autoFocusEnabled = true;
+        let soundEnabled = true;
+
+        // Controle de busca automática imediata
+        let autoLookupTimer = null;
+        let lastAutoSearched = '';
+        let lastAutoSearchedAt = 0;
+
+        // Câmera
+        let cameraStream = null;
+        let cameraTrack = null;
+        let cameraFlashOn = false;
+        let cameraRunning = false;
+        let cameraDetectTimer = null;
+        let lastCameraCode = '';
+        let lastCameraAt = 0;
+
+        /* =====================================================================
+           INICIALIZAÇÃO
+           ===================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalData();
+            initCloudClient();
+            lucide.createIcons();
+            updateSoundButton();
+            updateRuleSummary();
+            populateDashboardFilterOptions();
+            renderDashboard();
+            prepareNewOperatorForm();
+            renderManagementList();
+            focusScannerField();
+
+            // Mantém foco automático no campo de leitura para leitores USB/Bluetooth
+            document.addEventListener('click', (e) => {
+                if (!autoFocusEnabled) return;
+                const readingTab = document.getElementById('screen-leitura');
+                if (!readingTab || readingTab.classList.contains('hidden')) return;
+                if (!document.getElementById('settingsModal').classList.contains('hidden')) return;
+                if (e.target.closest('button, input, textarea, select, label, a')) return;
+                focusScannerField();
+            });
+
+            syncEmployees(false);
+        });
+
+        function handleCloudClientReady() {
+            initCloudClient();
+            if (document.getElementById('statusLabel')?.textContent === 'Sincronizando') {
+                syncEmployees(false);
+            }
+        }
+
+        function loadCloudClientFallback() {
+            const fallbackUrl = 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+            if (document.querySelector(`script[src="${fallbackUrl}"]`)) {
+                initCloudClient();
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = fallbackUrl;
+            script.onload = () => {
+                initCloudClient();
+                syncEmployees(false);
+            };
+            script.onerror = () => initCloudClient();
+            document.head.appendChild(script);
+        }
+
+        function handleLogoFallback(img) {
+            img.classList.add('hidden');
+            const textLogo = document.getElementById('logoGrendeneText');
+            if (textLogo) textLogo.classList.remove('hidden');
+        }
+
+        function loadLocalData() {
+            try {
+                const rawRemote = localStorage.getItem(STORAGE_KEYS.REMOTE);
+                if (rawRemote) remoteCfg = { ...REMOTE_DEFAULTS, ...JSON.parse(rawRemote) };
+
+                const rawPrefix = localStorage.getItem(STORAGE_KEYS.PREFIX);
+                if (rawPrefix) prefixCfg = { ...PREFIX_DEFAULTS, ...JSON.parse(rawPrefix) };
+
+                const rawOps = localStorage.getItem(STORAGE_KEYS.OPERATORS);
+                if (rawOps) {
+                    const parsed = JSON.parse(rawOps);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        operators = parsed.map(normalizeOperatorRecord).filter(Boolean);
+                    }
+                }
+
+                if (!Array.isArray(operators) || operators.length === 0) {
+                    operators = SEED_OPERATORS.map(normalizeOperatorRecord).filter(Boolean);
+                    localStorage.setItem(STORAGE_KEYS.OPERATORS, JSON.stringify(operators));
+                }
+
+                const rawCatalog = localStorage.getItem(STORAGE_KEYS.SKILLS_CATALOG);
+                if (rawCatalog) {
+                    const cat = JSON.parse(rawCatalog);
+                    if (Array.isArray(cat) && cat.length > 0) {
+                        skillCatalog = Array.from(new Set([...DEFAULT_SKILLS, ...cat.map((s) => String(s).trim()).filter(Boolean)]));
+                    }
+                }
+
+                const rawSound = localStorage.getItem(STORAGE_KEYS.SOUND);
+                if (rawSound !== null) soundEnabled = JSON.parse(rawSound);
+            } catch (err) {
+                console.warn('Erro ao carregar dados locais:', err);
+                operators = SEED_OPERATORS.map(normalizeOperatorRecord).filter(Boolean);
+            }
+            document.getElementById('navOperadoresCount').textContent = operators.length;
+        }
+
+        function saveOperatorsLocal() {
+            localStorage.setItem(STORAGE_KEYS.OPERATORS, JSON.stringify(operators));
+            localStorage.setItem(STORAGE_KEYS.SKILLS_CATALOG, JSON.stringify(skillCatalog));
+            document.getElementById('navOperadoresCount').textContent = operators.length;
+            populateDashboardFilterOptions();
+            renderDashboard();
+        }
+
+        function initCloudClient() {
+            const url = (remoteCfg.url || REMOTE_DEFAULTS.url).trim();
+            const key = (remoteCfg.key || REMOTE_DEFAULTS.key).trim();
+            if (window.supabase && typeof window.supabase.createClient === 'function' && url && key) {
+                try {
+                    cloudClient = window.supabase.createClient(url, key);
+                    return true;
+                } catch (_) {
+                    cloudClient = null;
+                }
+            }
+            return false;
+        }
+
+        function setConnectionStatus(mode, text) {
+            const dot = document.getElementById('statusDot');
+            const label = document.getElementById('statusLabel');
+            const spinner = document.getElementById('statusSpinner');
+
+            if (label && text) label.textContent = text;
+            if (spinner) spinner.classList.toggle('animate-spin', mode === 'sync');
+            if (dot) {
+                if (mode === 'online') {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0';
+                } else if (mode === 'sync') {
+                    dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse flex-shrink-0';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-amber-500 flex-shrink-0';
+                }
+            }
+        }
+
+        /* =====================================================================
+           NORMALIZAÇÃO DE CRACHÁ (8 DÍGITOS + REMOÇÃO DE PREFIXO / "1" FINAL)
+           ===================================================================== */
+        function normalizeBadgeToEightDigits(rawInput) {
+            if (rawInput === null || rawInput === undefined) return '';
+            let value = String(rawInput).trim().toUpperCase();
+            if (!value) return '';
+
+            // 1. Remove prefixos explícitos configurados no início (ex.: GR, CR)
+            if (prefixCfg.customPrefixes && prefixCfg.customPrefixes.trim()) {
+                const prefixes = prefixCfg.customPrefixes
+                    .split(',')
+                    .map((p) => p.trim().toUpperCase())
+                    .filter(Boolean)
+                    .sort((a, b) => b.length - a.length);
+
+                for (const pref of prefixes) {
+                    if (value.startsWith(pref)) {
+                        value = value.slice(pref.length);
+                        break;
+                    }
+                }
+            }
+
+            // 2. Remove letras e caracteres não numéricos
+            if (prefixCfg.removeLetters) {
+                value = value.replace(/[^0-9]/g, '');
+            } else {
+                value = value.replace(/\s+/g, '');
+            }
+
+            // 3. Remove "1" residual no final quando o código excede 8 dígitos (ex.: 139322901 -> 13932290)
+            if (prefixCfg.stripTrailingOne && /^[0-9]+$/.test(value)) {
+                if (value.length === 9 && value.endsWith('1')) {
+                    value = value.slice(0, 8);
+                } else if (value.length > 8 && value.endsWith('1')) {
+                    const trimmedEnd = value.slice(0, -1);
+                    if (trimmedEnd.length >= 8) {
+                        value = trimmedEnd.slice(-8);
+                    }
+                }
+            }
+
+            // 4. Padroniza para 8 dígitos numéricos
+            if (prefixCfg.normalizeEightDigits && /^[0-9]+$/.test(value)) {
+                if (value.length > 8) {
+                    value = value.slice(-8);
+                } else if (value.length < 8 && value.length > 0 && prefixCfg.removeLeadingZeros) {
+                    value = value.replace(/^0+/, '') || value;
+                }
+            } else if (prefixCfg.removeLeadingZeros && value.length > 1) {
+                value = value.replace(/^0+/, '') || '0';
+            }
+
+            return value;
+        }
+
+        function updateRuleSummary() {
+            const parts = [];
+            if (prefixCfg.normalizeEightDigits) parts.push('8 dígitos');
+            if (prefixCfg.stripTrailingOne) parts.push('sem "1" final');
+            if (prefixCfg.customPrefixes && prefixCfg.customPrefixes.trim()) {
+                parts.push(prefixCfg.customPrefixes.trim());
+            }
+            const el = document.getElementById('ruleSummaryText');
+            if (el) el.textContent = parts.join(' • ') || 'padrão ativo';
+        }
+
+        /* =====================================================================
+           MAPEAMENTO E SINCRONIZAÇÃO COM BASE (SDK + REST FALLBACK + LOCAL)
+           ===================================================================== */
+        function parseSkillsField(rawSkills) {
+            if (!rawSkills) return {};
+            if (typeof rawSkills === 'object' && !Array.isArray(rawSkills)) {
+                const out = {};
+                Object.entries(rawSkills).forEach(([k, v]) => {
+                    const name = String(k).trim();
+                    const lvl = Math.max(0, Math.min(4, parseInt(v, 10) || 0));
+                    if (name) {
+                        out[name] = lvl;
+                        if (!skillCatalog.includes(name)) skillCatalog.push(name);
+                    }
+                });
+                return out;
+            }
+            if (typeof rawSkills === 'string') {
+                const trimmed = rawSkills.trim();
+                if (!trimmed) return {};
+                if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+                    try {
+                        return parseSkillsField(JSON.parse(trimmed));
+                    } catch (_) {}
+                }
+                const out = {};
+                trimmed.split(/[;|,]/).forEach((chunk) => {
+                    const part = chunk.trim();
+                    if (!part) return;
+                    const match = part.match(/^(.+?)\s*[:=-]\s*([0-4])$/);
+                    if (match) {
+                        const sName = match[1].trim();
+                        out[sName] = parseInt(match[2], 10);
+                        if (!skillCatalog.includes(sName)) skillCatalog.push(sName);
+                    } else {
+                        out[part] = 3;
+                        if (!skillCatalog.includes(part)) skillCatalog.push(part);
+                    }
+                });
+                return out;
+            }
+            return {};
+        }
+
+        function normalizeOperatorRecord(rawRow) {
+            if (!rawRow || typeof rawRow !== 'object') return null;
+            const keys = Object.keys(rawRow);
+            const pick = (candidates) => {
+                for (const c of candidates) {
+                    const found = keys.find((k) => k.toLowerCase() === c.toLowerCase());
+                    if (found) return found;
+                }
+                for (const c of candidates) {
+                    const partial = keys.find((k) => k.toLowerCase().includes(c.toLowerCase()));
+                    if (partial) return partial;
+                }
+                return null;
+            };
+
+            const matKey = pick(['matricula', 'matrícula', 'codigo', 'código', 'cracha', 'crachá', 'id']);
+            const nameKey = pick(['nome', 'colaborador', 'funcionario', 'funcionário']);
+            const roleKey = pick(['funcao', 'função', 'cargo']);
+            const locKey = pick(['lotacao', 'lotação', 'setor', 'turno']);
+            const levelKey = pick(['nivel_geral', 'nivel', 'nível']);
+            const skillsKey = pick(['habilidades', 'skills', 'competencias', 'competências']);
+
+            const rawMat = matKey ? String(rawRow[matKey] ?? '').trim() : '';
+            const matricula = normalizeBadgeToEightDigits(rawMat) || rawMat;
+            const nome = nameKey ? String(rawRow[nameKey] ?? '').trim().toUpperCase() : '';
+            const funcao = roleKey ? String(rawRow[roleKey] ?? '').trim() : '';
+            const lotacao = locKey ? String(rawRow[locKey] ?? '').trim() : '';
+            const nivelGeral = levelKey ? Math.max(0, Math.min(4, parseInt(rawRow[levelKey], 10) || 0)) : 0;
+            const habilidades = skillsKey ? parseSkillsField(rawRow[skillsKey]) : {};
+
+            if (!matricula || !nome) return null;
+            return { matricula, nome, funcao, lotacao, nivelGeral, habilidades };
+        }
+
+        async function fetchRemoteOperators() {
+            const table = (remoteCfg.table || REMOTE_DEFAULTS.table).trim();
+            const baseUrl = (remoteCfg.url || REMOTE_DEFAULTS.url).trim().replace(/\/+$/, '');
+            const apiKey = (remoteCfg.key || REMOTE_DEFAULTS.key).trim();
+
+            initCloudClient();
+            if (cloudClient) {
+                try {
+                    const { data, error } = await cloudClient.from(table).select('*').limit(2000);
+                    if (!error && Array.isArray(data)) {
+                        return data;
+                    }
+                } catch (_) {}
+            }
+
+            const resp = await fetch(`${baseUrl}/rest/v1/${encodeURIComponent(table)}?select=*&limit=2000`, {
+                method: 'GET',
+                cache: 'no-store',
+                headers: {
+                    apikey: apiKey,
+                    Authorization: `Bearer ${apiKey}`,
+                    Accept: 'application/json'
+                }
+            });
+            if (!resp.ok) {
+                throw new Error(`HTTP ${resp.status}`);
+            }
+            const json = await resp.json();
+            if (!Array.isArray(json)) {
+                throw new Error('Resposta inválida');
+            }
+            return json;
+        }
+
+        async function syncEmployees(notifyUser = false) {
+            setConnectionStatus('sync', 'Sincronizando');
+            const timer = setTimeout(() => {
+                if (document.getElementById('statusLabel')?.textContent === 'Sincronizando') {
+                    saveOperatorsLocal();
+                    renderManagementList();
+                    setConnectionStatus('local', 'Base local');
+                }
+            }, 3500);
+
+            try {
+                const rows = await fetchRemoteOperators();
+                clearTimeout(timer);
+
+                const localMap = new Map(operators.map((op) => [op.matricula, op]));
+                const merged = new Map();
+
+                rows.forEach((row) => {
+                    const mapped = normalizeOperatorRecord(row);
+                    if (!mapped) return;
+                    const prev = localMap.get(mapped.matricula);
+                    const hasRemoteSkills = Object.keys(mapped.habilidades || {}).length > 0;
+                    const finalRecord = {
+                        matricula: mapped.matricula,
+                        nome: mapped.nome,
+                        funcao: mapped.funcao || (prev ? prev.funcao : ''),
+                        lotacao: mapped.lotacao || (prev ? prev.lotacao : ''),
+                        nivelGeral: (mapped.nivelGeral > 0 || !prev) ? mapped.nivelGeral : prev.nivelGeral,
+                        habilidades: hasRemoteSkills ? mapped.habilidades : (prev ? { ...prev.habilidades } : {})
+                    };
+                    merged.set(finalRecord.matricula, finalRecord);
+                });
+
+                if (merged.size > 0) {
+                    operators = Array.from(merged.values());
+                } else if (!Array.isArray(operators) || operators.length === 0) {
+                    operators = SEED_OPERATORS.map(normalizeOperatorRecord).filter(Boolean);
+                }
+
+                saveOperatorsLocal();
+                renderManagementList();
+                setConnectionStatus('online', 'Online');
+                if (notifyUser) {
+                    showToast(`Base atualizada (${operators.length} operadores).`, 'success');
+                }
+            } catch (_) {
+                clearTimeout(timer);
+                if (!Array.isArray(operators) || operators.length === 0) {
+                    operators = SEED_OPERATORS.map(normalizeOperatorRecord).filter(Boolean);
+                }
+                saveOperatorsLocal();
+                renderManagementList();
+                setConnectionStatus('local', 'Base local');
+                if (notifyUser) {
+                    showToast('Operando com base local.', 'warning');
+                }
+            }
+        }
+
+        async function persistOperatorRemote(record) {
+            const table = (remoteCfg.table || REMOTE_DEFAULTS.table).trim();
+            const baseUrl = (remoteCfg.url || REMOTE_DEFAULTS.url).trim().replace(/\/+$/, '');
+            const apiKey = (remoteCfg.key || REMOTE_DEFAULTS.key).trim();
+
+            const fullPayload = {
+                matricula: record.matricula,
+                nome: record.nome,
+                funcao: record.funcao || '',
+                lotacao: record.lotacao || '',
+                nivel_geral: record.nivelGeral ?? 0,
+                habilidades: record.habilidades || {}
+            };
+
+            const basicPayload = {
+                matricula: record.matricula,
+                nome: record.nome,
+                funcao: record.funcao || '',
+                lotacao: record.lotacao || ''
+            };
+
+            initCloudClient();
+            if (cloudClient) {
+                try {
+                    const r1 = await cloudClient.from(table).upsert(fullPayload, { onConflict: 'matricula' });
+                    if (!r1.error) return true;
+                    const r2 = await cloudClient.from(table).upsert(basicPayload, { onConflict: 'matricula' });
+                    if (!r2.error) return true;
+                } catch (_) {}
+            }
+
+            const tryRest = async (bodyObj) => {
+                const res = await fetch(`${baseUrl}/rest/v1/${encodeURIComponent(table)}?on_conflict=matricula`, {
+                    method: 'POST',
+                    headers: {
+                        apikey: apiKey,
+                        Authorization: `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json',
+                        Prefer: 'resolution=merge-duplicates,return=minimal'
+                    },
+                    body: JSON.stringify(bodyObj)
+                });
+                return res.ok;
+            };
+
+            try {
+                if (await tryRest(fullPayload)) return true;
+                if (await tryRest(basicPayload)) return true;
+            } catch (_) {}
+
+            return false;
+        }
+
+        async function deleteOperatorRemote(matricula) {
+            const table = (remoteCfg.table || REMOTE_DEFAULTS.table).trim();
+            const baseUrl = (remoteCfg.url || REMOTE_DEFAULTS.url).trim().replace(/\/+$/, '');
+            const apiKey = (remoteCfg.key || REMOTE_DEFAULTS.key).trim();
+
+            initCloudClient();
+            if (cloudClient) {
+                try {
+                    const { error } = await cloudClient.from(table).delete().eq('matricula', matricula);
+                    if (!error) return;
+                } catch (_) {}
+            }
+
+            try {
+                await fetch(`${baseUrl}/rest/v1/${encodeURIComponent(table)}?matricula=eq.${encodeURIComponent(matricula)}`, {
+                    method: 'DELETE',
+                    headers: {
+                        apikey: apiKey,
+                        Authorization: `Bearer ${apiKey}`,
+                        Accept: 'application/json'
+                    }
+                });
+            } catch (_) {}
+        }
+
+        /* =====================================================================
+           BUSCA AUTOMÁTICA IMEDIATA AO BIPAR / DIGITAR
+           ===================================================================== */
+        function handleScannerFieldInput(rawVal) {
+            clearTimeout(autoLookupTimer);
+            const trimmed = String(rawVal || '').trim();
+            if (!trimmed) {
+                document.getElementById('readRawValue').textContent = '—';
+                document.getElementById('readCleanValue').textContent = '—';
+                return;
+            }
+
+            const clean = normalizeBadgeToEightDigits(trimmed);
+            document.getElementById('readRawValue').textContent = trimmed;
+            document.getElementById('readCleanValue').textContent = clean || '—';
+
+            // Busca imediatamente quando atingir 8+ dígitos numéricos ou após breve pausa de digitação
+            if (clean.length >= 8) {
+                executeAutomaticLookup(trimmed, clean);
+                const inputEl = document.getElementById('scannerInput');
+                if (inputEl) inputEl.value = '';
+                return;
+            }
+
+            autoLookupTimer = setTimeout(() => {
+                const current = String(document.getElementById('scannerInput')?.value || '').trim();
+                const currentClean = normalizeBadgeToEightDigits(current);
+                if (current && currentClean) {
+                    executeAutomaticLookup(current, currentClean);
+                    const inputEl = document.getElementById('scannerInput');
+                    if (inputEl) inputEl.value = '';
+                }
+            }, 140);
+        }
+
+        function handleScannerFieldKeyDown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                clearTimeout(autoLookupTimer);
+                const inputEl = document.getElementById('scannerInput');
+                const raw = String(inputEl?.value || '').trim();
+                if (raw) {
+                    const clean = normalizeBadgeToEightDigits(raw);
+                    executeAutomaticLookup(raw, clean);
+                    inputEl.value = '';
+                }
+                focusScannerField();
+            }
+        }
+
+        function handleImmediateFormSubmit(event) {
+            event.preventDefault();
+            clearTimeout(autoLookupTimer);
+            const inputEl = document.getElementById('scannerInput');
+            const raw = String(inputEl?.value || '').trim();
+            if (raw) {
+                const clean = normalizeBadgeToEightDigits(raw);
+                executeAutomaticLookup(raw, clean);
+                inputEl.value = '';
+            }
+            focusScannerField();
+        }
+
+        function triggerImmediateScan(rawCode) {
+            clearTimeout(autoLookupTimer);
+            const rawStr = String(rawCode || '').trim();
+            if (!rawStr) return;
+            const clean = normalizeBadgeToEightDigits(rawStr);
+            const inputEl = document.getElementById('scannerInput');
+            if (inputEl) inputEl.value = '';
+            executeAutomaticLookup(rawStr, clean);
+            focusScannerField();
+        }
+
+        function executeAutomaticLookup(rawStr, cleanMatricula) {
+            document.getElementById('readRawValue').textContent = rawStr;
+            document.getElementById('readCleanValue').textContent = cleanMatricula || '(vazio)';
+
+            if (!cleanMatricula) return;
+
+            const now = Date.now();
+            if (cleanMatricula === lastAutoSearched && (now - lastAutoSearchedAt) < 900) {
+                return;
+            }
+            lastAutoSearched = cleanMatricula;
+            lastAutoSearchedAt = now;
+
+            const found = operators.find(
+                (op) => normalizeBadgeToEightDigits(op.matricula) === cleanMatricula || String(op.matricula).trim() === cleanMatricula
+            );
+
+            const card = document.getElementById('operatorResultCard');
+            const viewIdle = document.getElementById('viewIdle');
+            const viewFound = document.getElementById('viewFound');
+            const viewNotFound = document.getElementById('viewNotFound');
+
+            viewIdle.classList.add('hidden');
+            card.classList.remove('flash-found', 'flash-missing');
+            void card.offsetWidth;
+
+            if (found) {
+                viewNotFound.classList.add('hidden');
+                viewFound.classList.remove('hidden');
+                card.classList.add('flash-found');
+
+                const lvl = Math.max(0, Math.min(4, parseInt(found.nivelGeral, 10) || 0));
+                document.getElementById('foundLevelPill').textContent = `Nível ${lvl}`;
+                document.getElementById('foundOperatorName').textContent = found.nome;
+                document.getElementById('foundOperatorMatricula').textContent = found.matricula;
+                document.getElementById('foundOperatorFuncao').textContent = found.funcao || '—';
+                document.getElementById('foundOperatorLotacao').textContent = found.lotacao || 'Não informada';
+                document.getElementById('foundOperatorLevelDesc').textContent = LEVEL_DESCRIPTIONS[lvl] || `Nível ${lvl}`;
+
+                const initials = found.nome
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join('')
+                    .toUpperCase();
+                document.getElementById('foundInitialsBox').textContent = initials || 'GR';
+
+                const skillsEl = document.getElementById('foundSkillsList');
+                const entries = Object.entries(found.habilidades || {}).filter(([, v]) => (parseInt(v, 10) || 0) > 0);
+                if (entries.length === 0) {
+                    skillsEl.innerHTML = `<span class="text-xs px-3 py-1.5 rounded-xl surface-subtle" style="color: var(--text-muted);">Nenhuma habilidade pontuada ainda.</span>`;
+                } else {
+                    skillsEl.innerHTML = entries
+                        .sort((a, b) => (b[1] || 0) - (a[1] || 0))
+                        .map(([skill, score]) => {
+                            const n = parseInt(score, 10) || 0;
+                            const badgeStyle = n >= 3
+                                ? 'bg-emerald-500/12 text-emerald-600 border-emerald-500/30'
+                                : 'bg-amber-500/12 text-amber-600 border-amber-500/30';
+                            return `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${badgeStyle}">${escapeHTML(skill)} <strong class="font-mono">Nv ${n}</strong></span>`;
+                        })
+                        .join('');
+                }
+
+                playBeepTone('ok');
+                vibratePulse([60]);
+            } else {
+                viewFound.classList.add('hidden');
+                viewNotFound.classList.remove('hidden');
+                card.classList.add('flash-missing');
+                document.getElementById('missingMatriculaValue').textContent = cleanMatricula;
+                playBeepTone('miss');
+                vibratePulse([100, 50, 100]);
+            }
+        }
+
+        function openCurrentOperatorInManagement() {
+            const mat = document.getElementById('foundOperatorMatricula').textContent.trim();
+            if (mat && mat !== '—') {
+                loadOperatorIntoManagementForm(mat);
+                switchTab('gestao');
+            }
+        }
+
+        function openMissingOperatorInManagement() {
+            const mat = normalizeBadgeToEightDigits(document.getElementById('missingMatriculaValue').textContent.trim());
+            prepareNewOperatorForm(mat);
+            switchTab('gestao');
+        }
+
+        /* =====================================================================
+           TELA DE GESTÃO (NÍVEL, HABILIDADES E OPERADORES)
+           ===================================================================== */
+        function renderManagementList() {
+            const listEl = document.getElementById('mgmtOperatorsList');
+            const q = String(document.getElementById('mgmtSearchInput')?.value || '').toLowerCase().trim();
+            const currentKey = document.getElementById('mgmtOriginalMatricula')?.value || '';
+
+            const filtered = operators.filter((op) => {
+                if (!q) return true;
+                const skillMatch = Object.keys(op.habilidades || {}).some((s) => s.toLowerCase().includes(q));
+                return op.matricula.toLowerCase().includes(q)
+                    || op.nome.toLowerCase().includes(q)
+                    || (op.funcao && op.funcao.toLowerCase().includes(q))
+                    || (op.lotacao && op.lotacao.toLowerCase().includes(q))
+                    || skillMatch;
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-center py-6" style="color: var(--text-muted);">Nenhum operador encontrado.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.slice(0, 120).map((op) => {
+                const isSelected = op.matricula === currentKey;
+                const lvl = parseInt(op.nivelGeral, 10) || 0;
+                const activeSkillsCount = Object.values(op.habilidades || {}).filter((v) => (parseInt(v, 10) || 0) > 0).length;
+                return `
+                    <button
+                        type="button"
+                        onclick="loadOperatorIntoManagementForm('${escapeJS(op.matricula)}')"
+                        class="w-full text-left p-3 rounded-xl transition cursor-pointer flex items-center justify-between gap-2 ${isSelected ? 'ring-2 ring-blue-600' : ''}"
+                        style="background-color: var(--bg-subtle); border: 1px solid var(--border-line);"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-extrabold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
+                                <span class="text-xs sm:text-sm font-bold truncate">${escapeHTML(op.nome)}</span>
+                            </div>
+                            <p class="text-[11px] truncate mt-0.5" style="color: var(--text-secondary);">
+                                ${escapeHTML(op.funcao || 'Sem função')} • ${activeSkillsCount} habilidade(s)
+                            </p>
+                        </div>
+                        <span class="px-2 py-1 rounded-lg text-[11px] font-mono font-bold flex-shrink-0 ${lvl >= 3 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-blue-600/10 text-blue-600'}">
+                            Nv ${lvl}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function prepareNewOperatorForm(prefillMatricula = '') {
+            document.getElementById('mgmtModeLabel').textContent = 'Novo Cadastro';
+            document.getElementById('mgmtEditorHeading').textContent = 'Cadastrar Operador, Nível e Habilidades';
+            document.getElementById('btnDeleteOperator').classList.add('hidden');
+            document.getElementById('mgmtOriginalMatricula').value = '';
+            document.getElementById('mgmtMatricula').value = prefillMatricula || '';
+            document.getElementById('mgmtNome').value = '';
+            document.getElementById('mgmtFuncao').value = '';
+            document.getElementById('mgmtLotacao').value = '';
+            draftSkills = {};
+            setOperatorLevel(0);
+            renderSkillsMatrix();
+            renderManagementList();
+            lucide.createIcons();
+        }
+
+        function loadOperatorIntoManagementForm(matricula) {
+            const op = operators.find((item) => item.matricula === matricula);
+            if (!op) return;
+
+            document.getElementById('mgmtModeLabel').textContent = 'Editando Operador';
+            document.getElementById('mgmtEditorHeading').textContent = op.nome;
+            document.getElementById('btnDeleteOperator').classList.remove('hidden');
+            document.getElementById('mgmtOriginalMatricula').value = op.matricula;
+            document.getElementById('mgmtMatricula').value = op.matricula;
+            document.getElementById('mgmtNome').value = op.nome;
+            document.getElementById('mgmtFuncao').value = op.funcao || '';
+            document.getElementById('mgmtLotacao').value = op.lotacao || '';
+            draftSkills = { ...(op.habilidades || {}) };
+            Object.keys(draftSkills).forEach((s) => {
+                if (!skillCatalog.includes(s)) skillCatalog.push(s);
+            });
+            setOperatorLevel(parseInt(op.nivelGeral, 10) || 0);
+            renderSkillsMatrix();
+            renderManagementList();
+            lucide.createIcons();
+        }
+
+        function setOperatorLevel(level) {
+            const lvl = Math.max(0, Math.min(4, parseInt(level, 10) || 0));
+            document.getElementById('mgmtNivelGeral').value = String(lvl);
+            document.getElementById('mgmtLevelBadge').textContent = `Nível ${lvl}`;
+            document.getElementById('mgmtLevelLegend').textContent = LEVEL_DESCRIPTIONS[lvl] || `Nível ${lvl}`;
+
+            document.querySelectorAll('[data-level-btn]').forEach((btn) => {
+                const btnLvl = parseInt(btn.getAttribute('data-level-btn'), 10);
+                if (btnLvl === lvl) {
+                    btn.className = 'level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer btn-primary border-transparent';
+                } else {
+                    btn.className = 'level-choice py-2 px-1 rounded-xl text-xs font-mono font-bold border transition cursor-pointer surface hover:opacity-90';
+                    btn.style.borderColor = 'var(--border-line)';
+                }
+            });
+        }
+
+        function renderSkillsMatrix() {
+            const container = document.getElementById('skillsMatrixContainer');
+            container.innerHTML = skillCatalog.map((skill) => {
+                const val = Math.max(0, Math.min(4, parseInt(draftSkills[skill], 10) || 0));
+                const buttonsHtml = [0, 1, 2, 3, 4].map((n) => {
+                    const active = val === n;
+                    const activeClass = active
+                        ? (n >= 3 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-blue-600 text-white border-blue-600')
+                        : 'surface text-slate-600';
+                    return `<button type="button" onclick="setDraftSkillValue('${escapeJS(skill)}', ${n})" class="flex-1 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer ${activeClass}" style="${active ? '' : 'border-color: var(--border-line);'}">${n}</button>`;
+                }).join('');
+
+                return `
+                    <div class="surface-subtle p-3 rounded-xl space-y-2 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold truncate">${escapeHTML(skill)}</span>
+                            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded surface">${val}/4</span>
+                        </div>
+                        <div class="flex gap-1">${buttonsHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setDraftSkillValue(skillName, score) {
+            const lvl = Math.max(0, Math.min(4, parseInt(score, 10) || 0));
+            if (lvl === 0) {
+                delete draftSkills[skillName];
+            } else {
+                draftSkills[skillName] = lvl;
+            }
+            renderSkillsMatrix();
+        }
+
+        function addCustomSkill() {
+            const input = document.getElementById('newSkillNameInput');
+            const name = String(input?.value || '').trim();
+            if (!name) {
+                showToast('Digite o nome da habilidade.', 'warning');
+                return;
+            }
+            const existing = skillCatalog.find((s) => s.toLowerCase() === name.toLowerCase());
+            const canonical = existing || name;
+            if (!existing) {
+                skillCatalog.push(canonical);
+            }
+            draftSkills[canonical] = draftSkills[canonical] || 2;
+            input.value = '';
+            saveOperatorsLocal();
+            renderSkillsMatrix();
+            showToast(`Habilidade "${canonical}" adicionada.`, 'success');
+        }
+
+        async function handleSaveOperatorManagement(event) {
+            event.preventDefault();
+            const originalMat = document.getElementById('mgmtOriginalMatricula').value.trim();
+            const matricula = normalizeBadgeToEightDigits(document.getElementById('mgmtMatricula').value);
+            const nome = document.getElementById('mgmtNome').value.trim().toUpperCase();
+            const funcao = document.getElementById('mgmtFuncao').value.trim();
+            const lotacao = document.getElementById('mgmtLotacao').value.trim();
+            const nivelGeral = Math.max(0, Math.min(4, parseInt(document.getElementById('mgmtNivelGeral').value, 10) || 0));
+
+            if (!matricula || !nome || !funcao) {
+                showToast('Preencha matrícula, nome e função.', 'warning');
+                return;
+            }
+
+            const cleanSkills = {};
+            Object.entries(draftSkills).forEach(([k, v]) => {
+                const n = Math.max(0, Math.min(4, parseInt(v, 10) || 0));
+                if (n > 0) cleanSkills[k] = n;
+            });
+
+            const record = { matricula, nome, funcao, lotacao, nivelGeral, habilidades: cleanSkills };
+
+            if (originalMat && originalMat !== matricula) {
+                operators = operators.filter((op) => op.matricula !== originalMat);
+                await deleteOperatorRemote(originalMat);
+            }
+
+            const idx = operators.findIndex((op) => op.matricula === matricula);
+            if (idx >= 0) {
+                operators[idx] = record;
+            } else {
+                operators.unshift(record);
+            }
+
+            saveOperatorsLocal();
+            renderManagementList();
+            document.getElementById('mgmtOriginalMatricula').value = matricula;
+            document.getElementById('mgmtMatricula').value = matricula;
+            document.getElementById('mgmtModeLabel').textContent = 'Operador Salvo';
+            document.getElementById('mgmtEditorHeading').textContent = nome;
+            document.getElementById('btnDeleteOperator').classList.remove('hidden');
+
+            const synced = await persistOperatorRemote(record);
+            if (synced) {
+                setConnectionStatus('online', 'Online');
+                showToast(`Dados de ${nome} salvos!`, 'success');
+            } else {
+                showToast('Salvo na base local.', 'info');
+            }
+            lucide.createIcons();
+        }
+
+        async function deleteSelectedOperator() {
+            const mat = document.getElementById('mgmtOriginalMatricula').value.trim();
+            if (!mat) return;
+            operators = operators.filter((op) => op.matricula !== mat);
+            saveOperatorsLocal();
+            await deleteOperatorRemote(mat);
+            prepareNewOperatorForm();
+            showToast(`Operador ${mat} excluído.`, 'info');
+        }
+
+        /* =====================================================================
+           IMPORTAÇÃO E EXPORTAÇÃO DE PLANILHAS (.XLSX / .CSV)
+           ===================================================================== */
+        function handleImportSpreadsheet(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Biblioteca de planilhas indisponível.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const data = new Uint8Array(ev.target.result);
+                    const wb = XLSX.read(data, { type: 'array', raw: false });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+
+                    let count = 0;
+                    rows.forEach((row) => {
+                        const mapped = normalizeOperatorRecord(row);
+                        if (!mapped) return;
+                        const existingIdx = operators.findIndex((o) => o.matricula === mapped.matricula);
+                        if (existingIdx >= 0) {
+                            const prev = operators[existingIdx];
+                            operators[existingIdx] = {
+                                ...prev,
+                                nome: mapped.nome || prev.nome,
+                                funcao: mapped.funcao || prev.funcao,
+                                lotacao: mapped.lotacao || prev.lotacao,
+                                nivelGeral: mapped.nivelGeral || prev.nivelGeral || 0,
+                                habilidades: Object.keys(mapped.habilidades).length > 0 ? mapped.habilidades : prev.habilidades
+                            };
+                        } else {
+                            operators.push(mapped);
+                        }
+                        count++;
+                    });
+
+                    if (count === 0) {
+                        showToast('Nenhuma linha válida encontrada na planilha.', 'warning');
+                        return;
+                    }
+
+                    saveOperatorsLocal();
+                    renderManagementList();
+                    showToast(`${count} registro(s) importado(s).`, 'success');
+
+                    for (const op of operators) {
+                        await persistOperatorRemote(op);
+                    }
+                } catch (err) {
+                    console.error('Erro ao importar planilha:', err);
+                    showToast('Falha ao ler a planilha.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function exportOperatorsXLSX() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Biblioteca de planilhas indisponível.', 'error');
+                return;
+            }
+            const rows = operators.map((op) => ({
+                Matricula: op.matricula,
+                Nome: op.nome,
+                Funcao: op.funcao || '',
+                Lotacao: op.lotacao || '',
+                Nivel: op.nivelGeral || 0,
+                Habilidades: Object.entries(op.habilidades || {})
+                    .filter(([, v]) => (parseInt(v, 10) || 0) > 0)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(' | ')
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Operadores');
+            XLSX.writeFile(wb, `operadores_grendene_${todayStamp()}.xlsx`);
+        }
+
+        /* =====================================================================
+           TELA DE DASHBOARD
+           ===================================================================== */
+        function populateDashboardFilterOptions() {
+            const lotSelect = document.getElementById('dashFilterLotacao');
+            const roleSelect = document.getElementById('dashFilterFuncao');
+            const skillSelect = document.getElementById('dashFilterSkill');
+            if (!lotSelect || !roleSelect || !skillSelect) return;
+
+            const prevLot = lotSelect.value;
+            const prevRole = roleSelect.value;
+            const prevSkill = skillSelect.value;
+
+            const lotacoes = Array.from(new Set(operators.map((o) => o.lotacao).filter(Boolean))).sort();
+            const funcoes = Array.from(new Set(operators.map((o) => o.funcao).filter(Boolean))).sort();
+            const allSkills = new Set(skillCatalog);
+            operators.forEach((o) => Object.keys(o.habilidades || {}).forEach((s) => allSkills.add(s)));
+
+            lotSelect.innerHTML = `<option value="">Todas as lotações</option>` + lotacoes.map((l) => `<option value="${escapeHTML(l)}">${escapeHTML(l)}</option>`).join('');
+            roleSelect.innerHTML = `<option value="">Todas as funções</option>` + funcoes.map((f) => `<option value="${escapeHTML(f)}">${escapeHTML(f)}</option>`).join('');
+            skillSelect.innerHTML = `<option value="">Todas as habilidades</option>` + Array.from(allSkills).sort().map((s) => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
+
+            if (lotacoes.includes(prevLot)) lotSelect.value = prevLot;
+            if (funcoes.includes(prevRole)) roleSelect.value = prevRole;
+            if (allSkills.has(prevSkill)) skillSelect.value = prevSkill;
+        }
+
+        function resetDashboardFilters() {
+            document.getElementById('dashFilterLotacao').value = '';
+            document.getElementById('dashFilterFuncao').value = '';
+            document.getElementById('dashFilterSkill').value = '';
+            document.getElementById('dashFilterMinLevel').value = '0';
+            renderDashboard();
+        }
+
+        function getFilteredDashboardOperators() {
+            const lot = document.getElementById('dashFilterLotacao')?.value || '';
+            const role = document.getElementById('dashFilterFuncao')?.value || '';
+            const skill = document.getElementById('dashFilterSkill')?.value || '';
+            const minLvl = parseInt(document.getElementById('dashFilterMinLevel')?.value || '0', 10) || 0;
+
+            return operators.filter((op) => {
+                if (lot && op.lotacao !== lot) return false;
+                if (role && op.funcao !== role) return false;
+                const opLvl = parseInt(op.nivelGeral, 10) || 0;
+                if (skill) {
+                    const skLvl = parseInt((op.habilidades || {})[skill], 10) || 0;
+                    if (skLvl < minLvl) return false;
+                } else if (opLvl < minLvl) {
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        function renderDashboard() {
+            const list = getFilteredDashboardOperators();
+            const total = list.length;
+
+            const aptos = list.filter((o) => (parseInt(o.nivelGeral, 10) || 0) >= 3).length;
+            const training = list.filter((o) => {
+                const l = parseInt(o.nivelGeral, 10) || 0;
+                return l === 1 || l === 2;
+            }).length;
+
+            const aptosPct = total > 0 ? Math.round((aptos / total) * 100) : 0;
+
+            document.getElementById('kpiTotalOperators').textContent = total;
+            document.getElementById('kpiTotalSub').textContent = `Base total: ${operators.length} colaboradores`;
+            document.getElementById('kpiAptosCount').textContent = aptos;
+            document.getElementById('kpiAptosPercent').textContent = `${aptosPct}% do grupo filtrado`;
+            document.getElementById('kpiTrainingCount').textContent = training;
+            document.getElementById('dashFilteredCount').textContent = total;
+
+            // Distribuição por nível (0 a 4)
+            const levelCounts = [0, 0, 0, 0, 0];
+            list.forEach((op) => {
+                const l = Math.max(0, Math.min(4, parseInt(op.nivelGeral, 10) || 0));
+                levelCounts[l]++;
+            });
+
+            document.getElementById('chartLevelDistribution').innerHTML = [4, 3, 2, 1, 0].map((lvl) => {
+                const count = levelCounts[lvl];
+                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                const barColor = lvl >= 3 ? 'bg-emerald-500' : (lvl >= 1 ? 'bg-amber-500' : 'bg-slate-400');
+                return `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold">Nível ${lvl}</span>
+                            <span class="font-mono font-bold">${count} <span class="font-normal" style="color: var(--text-muted);">(${pct}%)</span></span>
+                        </div>
+                        <div class="w-full h-2.5 rounded-full overflow-hidden surface-subtle">
+                            <div class="h-full ${barColor} transition-all duration-300" style="width: ${pct}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Cobertura por habilidade e gargalo
+            const skillsSet = new Set(skillCatalog);
+            list.forEach((o) => Object.keys(o.habilidades || {}).forEach((s) => skillsSet.add(s)));
+            const skillsArr = Array.from(skillsSet);
+
+            const skillStats = skillsArr.map((skillName) => {
+                let able = 0;
+                let evolving = 0;
+                list.forEach((op) => {
+                    const sLvl = parseInt((op.habilidades || {})[skillName], 10) || 0;
+                    if (sLvl >= 3) able++;
+                    else if (sLvl >= 1) evolving++;
+                });
+                return { skillName, able, evolving };
+            });
+
+            if (skillStats.length > 0 && total > 0) {
+                const bottleneck = [...skillStats].sort((a, b) => a.able - b.able)[0];
+                document.getElementById('kpiCriticalSkillName').textContent = bottleneck.skillName;
+                document.getElementById('kpiCriticalSkillSub').textContent = `${bottleneck.able} apto(s) de ${total}`;
+            } else {
+                document.getElementById('kpiCriticalSkillName').textContent = '—';
+                document.getElementById('kpiCriticalSkillSub').textContent = 'Sem dados no filtro';
+            }
+
+            document.getElementById('chartSkillCoverage').innerHTML = skillStats.map((st) => {
+                const ablePct = total > 0 ? Math.round((st.able / total) * 100) : 0;
+                const evoPct = total > 0 ? Math.round((st.evolving / total) * 100) : 0;
+                return `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-semibold truncate">${escapeHTML(st.skillName)}</span>
+                            <span class="font-mono text-[11px] flex-shrink-0">
+                                <strong class="text-emerald-500">${st.able}</strong> aptos • <strong class="text-amber-500">${st.evolving}</strong> treino
+                            </span>
+                        </div>
+                        <div class="w-full h-2.5 rounded-full overflow-hidden surface-subtle flex">
+                            <div class="h-full bg-emerald-500 transition-all duration-300" style="width: ${ablePct}%;"></div>
+                            <div class="h-full bg-amber-500 transition-all duration-300" style="width: ${evoPct}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Lotação e Função
+            renderGroupBars('chartLotacaoBreakdown', list, (o) => o.lotacao || 'Não informada', total);
+            renderGroupBars('chartFuncaoBreakdown', list, (o) => o.funcao || 'Não informada', total);
+
+            // Tabela filtrada
+            const tbody = document.getElementById('dashOperatorsTableBody');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs" style="color: var(--text-muted);">Nenhum colaborador corresponde aos filtros.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.slice(0, 150).map((op) => {
+                const lvl = parseInt(op.nivelGeral, 10) || 0;
+                const skList = Object.entries(op.habilidades || {})
+                    .filter(([, v]) => (parseInt(v, 10) || 0) > 0)
+                    .map(([k, v]) => `${k} (${v})`)
+                    .join(', ');
+                return `
+                    <tr class="hover:bg-blue-500/5">
+                        <td class="py-2.5 px-3 font-mono font-bold" style="color: var(--accent);">${escapeHTML(op.matricula)}</td>
+                        <td class="py-2.5 px-3 font-semibold">${escapeHTML(op.nome)}</td>
+                        <td class="py-2.5 px-3 text-xs">${escapeHTML(op.funcao || '—')}</td>
+                        <td class="py-2.5 px-3 text-xs" style="color: var(--text-secondary);">${escapeHTML(op.lotacao || '—')}</td>
+                        <td class="py-2.5 px-3 font-mono font-bold">Nv ${lvl}</td>
+                        <td class="py-2.5 px-3 text-xs max-w-[240px] truncate" title="${escapeHTML(skList)}">${escapeHTML(skList || '—')}</td>
+                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                            <button type="button" onclick="inspectFromDashboard('${escapeJS(op.matricula)}')" title="Identificar na leitura" class="p-1.5 rounded-lg hover:bg-emerald-500/15 text-emerald-500 cursor-pointer">
+                                <i data-lucide="barcode" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="editFromDashboard('${escapeJS(op.matricula)}')" title="Editar em Gestão" class="p-1.5 rounded-lg hover:bg-blue-500/15 text-blue-500 cursor-pointer">
+                                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderGroupBars(targetId, list, getter, total) {
+            const el = document.getElementById(targetId);
+            if (!el) return;
+            const counts = new Map();
+            list.forEach((item) => {
+                const key = getter(item);
+                counts.set(key, (counts.get(key) || 0) + 1);
+            });
+            const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+            if (sorted.length === 0) {
+                el.innerHTML = `<p class="text-xs" style="color: var(--text-muted);">Sem dados.</p>`;
+                return;
+            }
+            el.innerHTML = sorted.map(([label, qty]) => {
+                const pct = total > 0 ? Math.round((qty / total) * 100) : 0;
+                return `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-semibold truncate">${escapeHTML(label)}</span>
+                            <span class="font-mono font-bold flex-shrink-0">${qty} <span class="font-normal" style="color: var(--text-muted);">(${pct}%)</span></span>
+                        </div>
+                        <div class="w-full h-2 rounded-full overflow-hidden surface-subtle">
+                            <div class="h-full btn-primary transition-all duration-300" style="width: ${pct}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function inspectFromDashboard(matricula) {
+            switchTab('leitura');
+            triggerImmediateScan(matricula);
+        }
+
+        function editFromDashboard(matricula) {
+            loadOperatorIntoManagementForm(matricula);
+            switchTab('gestao');
+        }
+
+        /* =====================================================================
+           BIPADOR PELA CÂMERA (BARCODEDETECTOR + FOTO)
+           ===================================================================== */
+        async function toggleCameraScanner() {
+            if (cameraRunning) {
+                await stopCameraScanner();
+            } else {
+                await startCameraScanner();
+            }
+        }
+
+        async function startCameraScanner() {
+            const box = document.getElementById('cameraBox');
+            const video = document.getElementById('cameraPreview');
+            const label = document.getElementById('btnCameraLabel');
+            const caption = document.getElementById('cameraStatusCaption');
+
+            box.classList.remove('hidden');
+            label.textContent = 'Parar Câmera';
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false
+                });
+                video.srcObject = cameraStream;
+                await video.play();
+
+                cameraTrack = cameraStream.getVideoTracks()[0] || null;
+                if (cameraTrack && cameraTrack.getCapabilities) {
+                    const caps = cameraTrack.getCapabilities();
+                    if (caps.torch) {
+                        document.getElementById('btnFlash').classList.remove('hidden');
+                    }
+                }
+
+                cameraRunning = true;
+                const hasDetector = typeof window.BarcodeDetector !== 'undefined';
+                if (!hasDetector) {
+                    caption.textContent = 'Use "Foto do código" ou digite no campo';
+                    return;
+                }
+
+                let detector = null;
+                try {
+                    detector = new window.BarcodeDetector({
+                        formats: ['code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'qr_code']
+                    });
+                } catch (_) {
+                    detector = new window.BarcodeDetector();
+                }
+
+                caption.textContent = 'Câmera pronta — aproximar crachá';
+                cameraDetectTimer = setInterval(async () => {
+                    if (!cameraRunning || !detector || video.readyState < 2) return;
+                    try {
+                        const codes = await detector.detect(video);
+                        if (codes && codes.length > 0 && codes[0].rawValue) {
+                            const val = String(codes[0].rawValue).trim();
+                            const now = Date.now();
+                            if (val && (val !== lastCameraCode || (now - lastCameraAt) > 1600)) {
+                                lastCameraCode = val;
+                                lastCameraAt = now;
+                                triggerImmediateScan(val);
+                            }
+                        }
+                    } catch (_) {}
+                }, 180);
+            } catch (err) {
+                console.error('Erro ao abrir câmera:', err);
+                showToast('Não foi possível acessar a câmera.', 'error');
+                await stopCameraScanner();
+            }
+        }
+
+        async function stopCameraScanner() {
+            cameraRunning = false;
+            cameraFlashOn = false;
+            clearInterval(cameraDetectTimer);
+            cameraDetectTimer = null;
+
+            if (cameraStream) {
+                cameraStream.getTracks().forEach((t) => t.stop());
+                cameraStream = null;
+            }
+            cameraTrack = null;
+
+            const video = document.getElementById('cameraPreview');
+            if (video) video.srcObject = null;
+
+            document.getElementById('cameraBox').classList.add('hidden');
+            document.getElementById('btnFlash').classList.add('hidden');
+            document.getElementById('btnCameraLabel').textContent = 'Bipar pela Câmera';
+            focusScannerField();
+        }
+
+        async function toggleCameraFlash() {
+            if (!cameraTrack || !cameraTrack.applyConstraints) return;
+            try {
+                cameraFlashOn = !cameraFlashOn;
+                await cameraTrack.applyConstraints({ advanced: [{ torch: cameraFlashOn }] });
+                showToast(cameraFlashOn ? 'Flash ligado' : 'Flash desligado', 'info');
+            } catch (_) {
+                showToast('Flash não suportado neste aparelho.', 'warning');
+            }
+        }
+
+        async function handlePhotoBarcode(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file || typeof window.BarcodeDetector === 'undefined') {
+                showToast('Leitura por foto indisponível neste navegador. Digite o código no campo.', 'warning');
+                return;
+            }
+            try {
+                const bitmap = await createImageBitmap(file);
+                const detector = new window.BarcodeDetector();
+                const codes = await detector.detect(bitmap);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                    triggerImmediateScan(codes[0].rawValue);
+                } else {
+                    showToast('Código não detectado na foto.', 'warning');
+                }
+            } catch (_) {
+                showToast('Não foi possível ler a foto.', 'warning');
+            }
+        }
+
+        /* =====================================================================
+           MODAL DE REGRAS E NAVEGAÇÃO
+           ===================================================================== */
+        function openSettingsModal() {
+            document.getElementById('optStripTrailingOne').checked = prefixCfg.stripTrailingOne;
+            document.getElementById('optEightDigits').checked = prefixCfg.normalizeEightDigits;
+            document.getElementById('optStripLetters').checked = prefixCfg.removeLetters;
+            document.getElementById('optStripLeadingZeros').checked = prefixCfg.removeLeadingZeros;
+            document.getElementById('optCustomPrefixes').value = prefixCfg.customPrefixes || '';
+
+            document.getElementById('optRemoteUrl').value = remoteCfg.url;
+            document.getElementById('optRemoteTable').value = remoteCfg.table;
+            document.getElementById('optRemoteKey').value = remoteCfg.key;
+
+            refreshSettingsPreview();
+            document.getElementById('settingsModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+            focusScannerField();
+        }
+
+        function readPrefixModalValues() {
+            return {
+                stripTrailingOne: document.getElementById('optStripTrailingOne').checked,
+                normalizeEightDigits: document.getElementById('optEightDigits').checked,
+                removeLetters: document.getElementById('optStripLetters').checked,
+                removeLeadingZeros: document.getElementById('optStripLeadingZeros').checked,
+                customPrefixes: document.getElementById('optCustomPrefixes').value
+            };
+        }
+
+        function refreshSettingsPreview() {
+            const prev = prefixCfg;
+            prefixCfg = readPrefixModalValues();
+            const testCode = document.getElementById('optTestCode').value;
+            document.getElementById('optTestResult').textContent = normalizeBadgeToEightDigits(testCode) || '—';
+            prefixCfg = prev;
+        }
+
+        async function saveSettingsAndSync() {
+            prefixCfg = readPrefixModalValues();
+            remoteCfg = {
+                url: (document.getElementById('optRemoteUrl').value || '').trim() || REMOTE_DEFAULTS.url,
+                table: (document.getElementById('optRemoteTable').value || '').trim() || REMOTE_DEFAULTS.table,
+                key: (document.getElementById('optRemoteKey').value || '').trim() || REMOTE_DEFAULTS.key
+            };
+
+            localStorage.setItem(STORAGE_KEYS.PREFIX, JSON.stringify(prefixCfg));
+            localStorage.setItem(STORAGE_KEYS.REMOTE, JSON.stringify(remoteCfg));
+
+            updateRuleSummary();
+            closeSettingsModal();
+            await syncEmployees(true);
+        }
+
+        async function switchTab(tabName) {
+            ['leitura', 'gestao', 'dashboard'].forEach((t) => {
+                const sec = document.getElementById(`screen-${t}`);
+                const nav = document.getElementById(`nav-${t}`);
+                const active = t === tabName;
+                sec.classList.toggle('hidden', !active);
+                if (active) {
+                    nav.className = 'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-blue-600 text-blue-600 whitespace-nowrap cursor-pointer';
+                    nav.style.color = '';
+                } else {
+                    nav.className = 'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer';
+                    nav.style.color = 'var(--text-secondary)';
+                }
+            });
+
+            if (tabName === 'leitura') {
+                focusScannerField();
+            } else if (cameraRunning) {
+                await stopCameraScanner();
+            }
+
+            if (tabName === 'dashboard') {
+                populateDashboardFilterOptions();
+                renderDashboard();
+            } else if (tabName === 'gestao') {
+                renderManagementList();
+            }
+        }
+
+        function toggleAutoFocus() {
+            autoFocusEnabled = !autoFocusEnabled;
+            const badge = document.getElementById('autoFocusBadge');
+            badge.textContent = autoFocusEnabled ? 'ON' : 'OFF';
+            badge.className = autoFocusEnabled ? 'font-mono font-bold text-emerald-500' : 'font-mono font-bold text-slate-400';
+            if (autoFocusEnabled) focusScannerField();
+        }
+
+        function focusScannerField() {
+            if (!autoFocusEnabled) return;
+            const input = document.getElementById('scannerInput');
+            if (input) input.focus();
+        }
+
+        function clearScannerField() {
+            clearTimeout(autoLookupTimer);
+            const input = document.getElementById('scannerInput');
+            if (input) input.value = '';
+            document.getElementById('readRawValue').textContent = '—';
+            document.getElementById('readCleanValue').textContent = '—';
+            focusScannerField();
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            localStorage.setItem(STORAGE_KEYS.SOUND, JSON.stringify(soundEnabled));
+            updateSoundButton();
+            if (soundEnabled) playBeepTone('ok');
+        }
+
+        function updateSoundButton() {
+            const icon = document.getElementById('soundIcon');
+            if (!icon) return;
+            icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            icon.className = soundEnabled ? 'w-4 h-4 text-blue-500' : 'w-4 h-4 text-slate-400';
+            lucide.createIcons();
+        }
+
+        function playBeepTone(kind) {
+            if (!soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (kind === 'ok') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1500, ctx.currentTime);
+                    osc.frequency.setValueAtTime(1950, ctx.currentTime + 0.06);
+                    gain.gain.setValueAtTime(0.22, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.16);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.16);
+                } else {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(260, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.22, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.12);
+                }
+            } catch (_) {}
+        }
+
+        function vibratePulse(pattern) {
+            if (navigator.vibrate) {
+                try {
+                    navigator.vibrate(pattern);
+                } catch (_) {}
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const stack = document.getElementById('toastStack');
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                warning: 'bg-amber-500 text-slate-950',
+                info: 'bg-slate-800 text-white'
+            };
+            const div = document.createElement('div');
+            div.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold pointer-events-auto transition-all duration-300`;
+            div.textContent = message;
+            stack.appendChild(div);
+
+            setTimeout(() => {
+                div.style.opacity = '0';
+                div.style.transform = 'translateY(8px)';
+                setTimeout(() => div.remove(), 280);
+            }, 2800);
+        }
+
+        function todayStamp() {
+            const d = new Date();
+            return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function escapeJS(str) {
+            return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+</html>
+```
