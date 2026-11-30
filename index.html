@@ -833,6 +833,38 @@
                 </div>
             </div>
 
+            <!-- CLASSIFICAÇÃO: TOP 10 MELHORES POR ÁREA / HABILIDADE -->
+            <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border-line);">
+                    <div class="min-w-0">
+                        <span class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
+                            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+                            Classificação de Desempenho
+                        </span>
+                        <h3 id="top10RankingTitle" class="text-base sm:text-lg font-bold mt-0.5 truncate">
+                            Top 10 Melhores — Geral (Nível + Polivalência)
+                        </h3>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <label for="top10SkillSelect" class="text-[11px] font-semibold whitespace-nowrap" style="color: var(--text-secondary);">
+                            Critério:
+                        </label>
+                        <select
+                            id="top10SkillSelect"
+                            onchange="setTop10Category(this.value)"
+                            class="clean-input px-3 py-1.5 rounded-xl text-xs font-semibold"
+                        ></select>
+                    </div>
+                </div>
+
+                <!-- ATALHOS RÁPIDOS DE CLASSIFICAÇÃO -->
+                <div id="top10CategoryPills" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+
+                <!-- LISTA DO TOP 10 -->
+                <div id="top10RankingList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+            </div>
+
             <!-- GRÁFICOS: NÍVEL E COBERTURA POR HABILIDADE -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
                 <div class="lg:col-span-5 surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
@@ -1146,6 +1178,7 @@
         let operators = [];
         let skillCatalog = [...DEFAULT_SKILLS];
         let draftSkills = {};
+        let selectedTop10Category = '__geral__';
         let autoFocusEnabled = true;
         let soundEnabled = true;
 
@@ -2086,7 +2119,7 @@
         }
 
         /* =====================================================================
-           TELA DE DASHBOARD
+           TELA DE DASHBOARD E CLASSIFICAÇÃO TOP 10
            ===================================================================== */
         function populateDashboardFilterOptions() {
             const lotSelect = document.getElementById('dashFilterLotacao');
@@ -2118,6 +2151,158 @@
             document.getElementById('dashFilterSkill').value = '';
             document.getElementById('dashFilterMinLevel').value = '0';
             renderDashboard();
+        }
+
+        function setTop10Category(categoryKey) {
+            selectedTop10Category = categoryKey || '__geral__';
+            renderDashboard();
+        }
+
+        function renderTop10Ranking(filteredList) {
+            const titleEl = document.getElementById('top10RankingTitle');
+            const selectEl = document.getElementById('top10SkillSelect');
+            const pillsEl = document.getElementById('top10CategoryPills');
+            const listEl = document.getElementById('top10RankingList');
+            if (!titleEl || !selectEl || !pillsEl || !listEl) return;
+
+            const allSkillsSet = new Set(skillCatalog);
+            operators.forEach((o) => Object.keys(o.habilidades || {}).forEach((s) => allSkillsSet.add(s)));
+            const allSkills = Array.from(allSkillsSet);
+
+            if (selectedTop10Category !== '__geral__' && !allSkills.includes(selectedTop10Category)) {
+                selectedTop10Category = '__geral__';
+            }
+
+            // Preenche seletor completo de critérios
+            selectEl.innerHTML =
+                `<option value="__geral__">Geral (Nível + Polivalência)</option>` +
+                allSkills.map((sk) => `<option value="${escapeHTML(sk)}">${escapeHTML(sk)}</option>`).join('');
+            selectEl.value = selectedTop10Category;
+
+            // Atalhos rápidos (Geral, Sorter, Carregamento/Estufador, Empilhamento, etc.)
+            const quickCategories = [
+                { key: '__geral__', label: 'Geral' },
+                { key: 'Sorter / Separação', label: 'Sorter' },
+                { key: 'Estufador de caixas', label: 'Carregamento / Estufador' },
+                { key: 'Empilhamento', label: 'Empilhamento' },
+                { key: 'Bipagem / Conferência', label: 'Conferência / Bipagem' },
+                { key: 'Tratativa de exceções', label: 'Exceções' }
+            ];
+
+            // Inclui habilidades extras criadas pelo usuário nos atalhos
+            allSkills.forEach((sk) => {
+                if (!quickCategories.some((q) => q.key === sk)) {
+                    quickCategories.push({ key: sk, label: sk });
+                }
+            });
+
+            pillsEl.innerHTML = quickCategories
+                .filter((item) => item.key === '__geral__' || allSkills.includes(item.key))
+                .map((item) => {
+                    const isActive = selectedTop10Category === item.key;
+                    const cls = isActive
+                        ? 'btn-primary border-transparent'
+                        : 'surface-subtle hover:opacity-90';
+                    return `
+                        <button
+                            type="button"
+                            onclick="setTop10Category('${escapeJS(item.key)}')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap transition cursor-pointer ${cls}"
+                        >
+                            ${escapeHTML(item.label)}
+                        </button>
+                    `;
+                })
+                .join('');
+
+            // Calcula pontuação e ordena Top 10
+            const isGeneral = selectedTop10Category === '__geral__';
+            const categoryLabel = isGeneral
+                ? 'Geral (Nível + Polivalência)'
+                : (quickCategories.find((q) => q.key === selectedTop10Category)?.label || selectedTop10Category);
+
+            titleEl.textContent = `Top 10 Melhores — ${categoryLabel}`;
+
+            const scored = filteredList
+                .map((op) => {
+                    const generalLvl = parseInt(op.nivelGeral, 10) || 0;
+                    const skillEntries = Object.entries(op.habilidades || {}).filter(([, v]) => (parseInt(v, 10) || 0) > 0);
+                    const totalSkillPts = skillEntries.reduce((acc, [, v]) => acc + (parseInt(v, 10) || 0), 0);
+                    const targetScore = isGeneral
+                        ? (generalLvl * 10 + totalSkillPts)
+                        : (parseInt((op.habilidades || {})[selectedTop10Category], 10) || 0);
+
+                    return {
+                        op,
+                        generalLvl,
+                        totalSkillPts,
+                        activeSkillsCount: skillEntries.length,
+                        targetScore
+                    };
+                })
+                .filter((row) => (isGeneral ? (row.generalLvl > 0 || row.totalSkillPts > 0) : row.targetScore > 0))
+                .sort((a, b) => {
+                    if (b.targetScore !== a.targetScore) return b.targetScore - a.targetScore;
+                    if (b.generalLvl !== a.generalLvl) return b.generalLvl - a.generalLvl;
+                    if (b.totalSkillPts !== a.totalSkillPts) return b.totalSkillPts - a.totalSkillPts;
+                    return a.op.nome.localeCompare(b.op.nome);
+                })
+                .slice(0, 10);
+
+            if (scored.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full py-6 text-center text-xs" style="color: var(--text-muted);">
+                        Nenhum operador pontuado neste critério dentro dos filtros atuais.
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = scored.map((row, idx) => {
+                const pos = idx + 1;
+                const medalBadge = pos === 1
+                    ? 'bg-amber-500 text-slate-950'
+                    : pos === 2
+                        ? 'bg-slate-300 text-slate-900'
+                        : pos === 3
+                            ? 'bg-amber-700 text-white'
+                            : 'surface text-slate-600';
+
+                const scorePill = isGeneral
+                    ? `<span class="px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-emerald-500/15 text-emerald-600">Nv ${row.generalLvl} • ${row.totalSkillPts} pts</span>`
+                    : `<span class="px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold ${row.targetScore >= 3 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}">Nota ${row.targetScore}/4</span>`;
+
+                return `
+                    <div class="surface-subtle p-3 rounded-xl flex items-center justify-between gap-2.5 min-w-0">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span class="w-7 h-7 rounded-lg font-mono text-xs font-extrabold flex items-center justify-center flex-shrink-0 ${medalBadge}">
+                                #${pos}
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="font-mono text-[11px] font-bold flex-shrink-0" style="color: var(--accent);">${escapeHTML(row.op.matricula)}</span>
+                                    <span class="text-xs sm:text-sm font-bold truncate">${escapeHTML(row.op.nome)}</span>
+                                </div>
+                                <p class="text-[11px] truncate" style="color: var(--text-secondary);">
+                                    ${escapeHTML(row.op.lotacao || row.op.funcao || 'Sem lotação')} • Nível Geral ${row.generalLvl}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            ${scorePill}
+                            <button
+                                type="button"
+                                onclick="editFromDashboard('${escapeJS(row.op.matricula)}')"
+                                title="Editar operador"
+                                class="p-1.5 rounded-lg hover:bg-blue-500/15 text-blue-500 cursor-pointer"
+                            >
+                                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         function getFilteredDashboardOperators() {
@@ -2158,6 +2343,9 @@
             document.getElementById('kpiAptosPercent').textContent = `${aptosPct}% do grupo filtrado`;
             document.getElementById('kpiTrainingCount').textContent = training;
             document.getElementById('dashFilteredCount').textContent = total;
+
+            // Renderiza Classificação Top 10 por Área / Habilidade
+            renderTop10Ranking(list);
 
             // Distribuição por nível (0 a 4)
             const levelCounts = [0, 0, 0, 0, 0];
@@ -2635,4 +2823,3 @@
     </script>
 </body>
 </html>
-```
