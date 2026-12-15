@@ -103,6 +103,14 @@
             background-color: var(--accent-hover);
         }
 
+        .accordion-chevron {
+            transition: transform 0.2s ease;
+        }
+
+        .accordion-chevron.is-open {
+            transform: rotate(180deg);
+        }
+
         @keyframes scanLaser {
             0%, 100% { top: 16%; opacity: 0.45; }
             50% { top: 84%; opacity: 1; }
@@ -315,7 +323,7 @@
                             <button
                                 type="button"
                                 id="btnToggleCamera"
-                                onclick="toggleCameraScanner()"
+                                onclick="toggleCameraScanner('leitura')"
                                 class="w-full py-3 px-4 rounded-xl text-sm font-semibold surface-subtle hover:opacity-90 flex items-center justify-center gap-2 transition cursor-pointer"
                             >
                                 <i data-lucide="camera" class="w-4 h-4 text-blue-500"></i>
@@ -326,7 +334,7 @@
                         <!-- CÂMERA INTEGRADA -->
                         <div id="cameraBox" class="hidden pt-3 border-t space-y-2.5 min-w-0" style="border-color: var(--border-line);">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-semibold flex items-center gap-1.5 truncate">
+                                <span id="cameraContextTitle" class="text-xs font-semibold flex items-center gap-1.5 truncate">
                                     <i data-lucide="video" class="w-4 h-4 text-red-500 flex-shrink-0"></i>
                                     Aponte para o código de barras
                                 </span>
@@ -522,81 +530,99 @@
         </section>
 
         <!-- =============================================================== -->
-        <!-- TELA 2: GESTÃO (NÍVEL, HABILIDADES, OPERADORES E SIMULADOR)     -->
+        <!-- TELA 2: GESTÃO (SUBTÍTULOS RECOLHÍVEIS AO CLICAR)               -->
         <!-- =============================================================== -->
-        <section id="screen-gestao" class="hidden space-y-6 min-w-0">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
+        <section id="screen-gestao" class="hidden space-y-3.5 min-w-0">
 
-                <!-- COLUNA ESQUERDA: LISTA E BUSCA DE OPERADORES (5 cols) -->
-                <div class="lg:col-span-5 space-y-4 min-w-0">
-                    <div class="surface rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
-                        <div class="flex items-center justify-between gap-2 min-w-0">
-                            <h2 class="font-bold text-base flex items-center gap-2 truncate">
-                                <i data-lucide="users" class="w-5 h-5 flex-shrink-0" style="color: var(--accent);"></i>
-                                Operadores
-                            </h2>
-                            <div class="flex items-center gap-1.5 flex-shrink-0">
-                                <button
-                                    type="button"
-                                    onclick="syncEmployees(true)"
-                                    title="Sincronizar operadores"
-                                    class="px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center gap-1 cursor-pointer"
-                                >
-                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
-                                    <span class="hidden sm:inline">Sincronizar</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onclick="prepareNewOperatorForm()"
-                                    class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-primary flex items-center gap-1 cursor-pointer"
-                                >
-                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="relative min-w-0">
-                            <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3" style="color: var(--text-muted);"></i>
-                            <input
-                                type="text"
-                                id="mgmtSearchInput"
-                                oninput="renderManagementList()"
-                                placeholder="Buscar por matrícula, nome ou habilidade..."
-                                class="clean-input w-full pl-10 pr-3 py-2 rounded-xl text-sm"
-                            >
-                        </div>
-
-                        <div class="flex items-center justify-between gap-2 pt-1">
-                            <label class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center justify-center gap-1.5 cursor-pointer">
-                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-500"></i>
-                                Importar Planilha
-                                <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="handleImportSpreadsheet(event)" class="hidden">
-                            </label>
-                            <button
-                                type="button"
-                                onclick="exportOperatorsXLSX()"
-                                class="py-2 px-3 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                                <i data-lucide="download" class="w-3.5 h-3.5 text-blue-500"></i> Exportar .XLSX
-                            </button>
-                        </div>
-
-                        <div id="mgmtOperatorsList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+            <!-- 1. OPERADORES (RECOLHIDO POR PADRÃO) -->
+            <div class="surface rounded-2xl shadow-2xs overflow-hidden min-w-0">
+                <button
+                    type="button"
+                    onclick="toggleMgmtSection('operadores')"
+                    aria-expanded="false"
+                    aria-controls="body-operadores"
+                    class="w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-500/5 transition cursor-pointer"
+                >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i data-lucide="users" class="w-5 h-5 flex-shrink-0" style="color: var(--accent);"></i>
+                        <span class="font-bold text-sm sm:text-base truncate">Operadores</span>
+                        <span id="accOperadoresBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold surface-subtle flex-shrink-0">0</span>
                     </div>
-                </div>
+                    <i id="chevron-operadores" data-lucide="chevron-down" class="w-4 h-4 accordion-chevron flex-shrink-0" style="color: var(--text-muted);"></i>
+                </button>
 
-                <!-- COLUNA DIREITA: GESTÃO DE DADOS, NÍVEL E HABILIDADES (7 cols) -->
-                <div class="lg:col-span-7 space-y-6 min-w-0">
-                    <form id="managementForm" onsubmit="handleSaveOperatorManagement(event)" class="surface rounded-2xl p-4 sm:p-6 shadow-2xs space-y-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--border-line);">
-                            <div class="min-w-0">
-                                <span id="mgmtModeLabel" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
-                                    Cadastro / Edição
-                                </span>
-                                <h2 id="mgmtEditorHeading" class="text-lg sm:text-xl font-bold truncate">
-                                    Dados, Nível e Habilidades do Operador
-                                </h2>
-                            </div>
+                <div id="body-operadores" class="hidden px-4 sm:px-6 pb-5 pt-2 border-t space-y-3.5" style="border-color: var(--border-line);">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            onclick="syncEmployees(true)"
+                            title="Sincronizar operadores"
+                            class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center gap-1 cursor-pointer"
+                        >
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
+                            <span>Sincronizar</span>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="prepareNewOperatorForm('', true)"
+                            class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-primary flex items-center gap-1 cursor-pointer"
+                        >
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo Operador
+                        </button>
+                    </div>
+
+                    <div class="relative min-w-0">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3" style="color: var(--text-muted);"></i>
+                        <input
+                            type="text"
+                            id="mgmtSearchInput"
+                            oninput="renderManagementList()"
+                            placeholder="Buscar por matrícula, nome ou habilidade..."
+                            class="clean-input w-full pl-10 pr-3 py-2 rounded-xl text-sm"
+                        >
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-500"></i>
+                            Importar Planilha
+                            <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="handleImportSpreadsheet(event)" class="hidden">
+                        </label>
+                        <button
+                            type="button"
+                            onclick="exportOperatorsXLSX()"
+                            class="flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-semibold surface-subtle hover:opacity-85 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-blue-500"></i> Exportar .XLSX
+                        </button>
+                    </div>
+
+                    <div id="mgmtOperatorsList" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[420px] overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+
+            <!-- 2. CADASTRAR OPERADOR, NÍVEL E HABILIDADES (RECOLHIDO POR PADRÃO) -->
+            <div class="surface rounded-2xl shadow-2xs overflow-hidden min-w-0">
+                <button
+                    type="button"
+                    onclick="toggleMgmtSection('cadastro')"
+                    aria-expanded="false"
+                    aria-controls="body-cadastro"
+                    class="w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-500/5 transition cursor-pointer"
+                >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i data-lucide="user-cog" class="w-5 h-5 flex-shrink-0" style="color: var(--accent);"></i>
+                        <span id="accCadastroTitle" class="font-bold text-sm sm:text-base truncate">Cadastrar operador, nível e habilidades</span>
+                    </div>
+                    <i id="chevron-cadastro" data-lucide="chevron-down" class="w-4 h-4 accordion-chevron flex-shrink-0" style="color: var(--text-muted);"></i>
+                </button>
+
+                <div id="body-cadastro" class="hidden px-4 sm:px-6 pb-6 pt-3 border-t" style="border-color: var(--border-line);">
+                    <form id="managementForm" onsubmit="handleSaveOperatorManagement(event)" class="space-y-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="mgmtModeLabel" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+                                Novo Cadastro
+                            </span>
                             <button
                                 type="button"
                                 id="btnDeleteOperator"
@@ -662,7 +688,7 @@
                                     Nível do Operador
                                 </label>
                                 <span id="mgmtLevelBadge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg btn-primary">
-                                    Nível 0 — Sem atuação
+                                    Nível 0
                                 </span>
                             </div>
 
@@ -676,7 +702,7 @@
                             <input type="hidden" id="mgmtNivelGeral" value="0">
 
                             <p id="mgmtLevelLegend" class="text-xs" style="color: var(--text-secondary);">
-                                0 — Sem atuação: ainda não executou ou não está habilitado no posto.
+                                0 — Sem atuação: ainda não executou ou não está habilitado na atividade.
                             </p>
                         </div>
 
@@ -685,14 +711,14 @@
                             <div>
                                 <h3 class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
                                     <i data-lucide="wrench" class="w-4 h-4"></i>
-                                    Habilidades do Operador (0 a 4)
+                                    Habilidades (0 a 4)
                                 </h3>
                                 <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">
                                     0: Não faz • 1: Iniciante • 2: Em evolução • 3: Apto • 4: Referência
                                 </p>
                             </div>
 
-                            <div id="skillsMatrixContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                            <div id="skillsMatrixContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
 
                             <!-- Adicionar Nova Habilidade Personalizada -->
                             <div class="surface-subtle p-3.5 rounded-xl flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
@@ -726,229 +752,200 @@
                                 class="btn-primary px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer"
                             >
                                 <i data-lucide="check-circle" class="w-4 h-4"></i>
-                                Salvar Nível e Habilidades
+                                Salvar
                             </button>
                         </div>
                     </form>
                 </div>
             </div>
 
-            <!-- =============================================================== -->
-            <!-- SIMULADOR DE DINÂMICA / MONTAGEM VISUAL DE EQUIPES + RELATÓRIO  -->
-            <!-- =============================================================== -->
-            <div id="teamSimulatorPanel" class="surface rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5 min-w-0">
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--border-line);">
-                    <div class="min-w-0">
-                        <span class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
-                            <i data-lucide="git-branch" class="w-4 h-4"></i>
-                            Teste & Simulador de Dinâmica
-                        </span>
-                        <h2 class="text-lg sm:text-xl font-bold mt-0.5">
-                            Montagem Visual de Equipes por Portão / Posto
-                        </h2>
-                        <p class="text-xs mt-0.5" style="color: var(--text-secondary);">
-                            Escolha o portão na barra ou seletor e bipe o crachá direto para montar a equipe na hora.
-                        </p>
+            <!-- 3. MONTAGEM DE EQUIPE (RECOLHIDO POR PADRÃO) -->
+            <div id="teamSimulatorPanel" class="surface rounded-2xl shadow-2xs overflow-hidden min-w-0">
+                <button
+                    type="button"
+                    onclick="toggleMgmtSection('equipe')"
+                    aria-expanded="false"
+                    aria-controls="body-equipe"
+                    class="w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-500/5 transition cursor-pointer"
+                >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i data-lucide="git-branch" class="w-5 h-5 flex-shrink-0" style="color: var(--accent);"></i>
+                        <span class="font-bold text-sm sm:text-base truncate">Montagem de equipe</span>
+                        <span id="simSummaryBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold surface-subtle flex-shrink-0">0</span>
                     </div>
+                    <i id="chevron-equipe" data-lucide="chevron-down" class="w-4 h-4 accordion-chevron flex-shrink-0" style="color: var(--text-muted);"></i>
+                </button>
 
-                    <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                <div id="body-equipe" class="hidden px-4 sm:px-6 pb-6 pt-3 border-t space-y-4 min-w-0" style="border-color: var(--border-line);">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
                         <button
                             type="button"
-                            onclick="addSimulatorStation()"
-                            class="px-3 py-2 rounded-xl text-xs font-semibold btn-primary flex items-center gap-1.5 cursor-pointer"
+                            onclick="openTeamsModal()"
+                            class="btn-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                         >
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            Novo Portão / Posto
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                            <span>Ver Equipes</span>
                         </button>
                         <button
                             type="button"
-                            onclick="resetSimulatorStations()"
-                            class="px-3 py-2 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                            onclick="addSimulatorStation()"
+                            class="px-3 py-2 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1 cursor-pointer"
                         >
-                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                            Padrão (7, 8, 8B, 10)
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            Novo Portão
                         </button>
                         <button
                             type="button"
                             onclick="clearAllSimulatorAssignments()"
-                            class="px-3 py-2 rounded-xl text-xs font-semibold bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center gap-1.5 cursor-pointer"
+                            class="px-3 py-2 rounded-xl text-xs font-semibold bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center gap-1 cursor-pointer"
                         >
                             <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
-                            Limpar Equipes
+                            Limpar
                         </button>
                     </div>
-                </div>
 
-                <!-- BARRA HORIZONTAL DE SELEÇÃO DE PORTÕES (ESTILO VISUALIZAÇÃO DO CD) -->
-                <div class="surface-subtle rounded-2xl p-3.5 sm:p-4 space-y-3 min-w-0">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="text-xs font-extrabold tracking-tight" style="color: var(--accent);">
-                                Seleção de Portões
-                            </span>
-                            <span class="hidden sm:inline text-[11px]" style="color: var(--text-muted);">
-                                • Clique no bloco para escolher o portão alvo da bipagem
-                            </span>
+                    <!-- BARRA HORIZONTAL DE SELEÇÃO DE PORTÕES -->
+                    <div class="space-y-2 min-w-0">
+                        <div class="flex items-center justify-between gap-2 text-[11px]">
+                            <span class="font-bold" style="color: var(--text-secondary);">Portão selecionado:</span>
+                            <div class="flex items-center gap-3 font-semibold" style="color: var(--text-muted);">
+                                <span class="inline-flex items-center gap-1">
+                                    <span class="w-2 h-2 rounded-xs bg-emerald-600 inline-block"></span> Com equipe
+                                </span>
+                                <span class="inline-flex items-center gap-1">
+                                    <span class="w-2 h-2 rounded-xs bg-blue-600 inline-block"></span> Ativo
+                                </span>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-3 text-[11px] font-semibold">
-                            <span class="inline-flex items-center gap-1.5" style="color: var(--text-secondary);">
-                                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span> Com equipe
-                            </span>
-                            <span class="inline-flex items-center gap-1.5" style="color: var(--text-secondary);">
-                                <span class="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block"></span> Selecionado
-                            </span>
-                        </div>
+                        <div id="simGateSelectorBar" class="flex items-stretch gap-2 overflow-x-auto pb-1"></div>
                     </div>
 
-                    <div id="simGateSelectorBar" class="flex items-stretch gap-2 overflow-x-auto pb-1"></div>
-                </div>
-
-                <!-- BIPAGEM RÁPIDA DIRETA NO PORTÃO SELECIONADO -->
-                <div class="rounded-2xl p-3.5 sm:p-4 border-2 space-y-2.5 min-w-0" style="background-color: var(--bg-subtle); border-color: var(--accent);">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
-                            <span class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--accent);">
-                                Bipagem Direta na Equipe
-                            </span>
-                            <span id="simActiveGatePill" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-extrabold btn-primary">
-                                Portão 07
+                    <!-- CAMPO ÚNICO DE BIPAGEM + CÂMERA + SELETOR DE OPERADORES DO PORTÃO ATIVO -->
+                    <div class="surface-subtle rounded-2xl p-3.5 sm:p-4 space-y-3 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-xs font-bold" style="color: var(--text-secondary);">Alocar em:</span>
+                                <select id="simTargetStationSelect" onchange="setActiveSimStation(this.value, true)" class="clean-input px-2.5 py-1 rounded-lg text-xs font-extrabold" style="color: var(--accent);"></select>
+                            </div>
+                            <span id="simLastScanFeedback" class="text-[11px] font-mono font-semibold truncate" style="color: var(--text-secondary);">
+                                Bipe ou clique em "Alocar" para selecionar
                             </span>
                         </div>
-                        <span id="simLastScanFeedback" class="text-[11px] font-mono font-semibold truncate" style="color: var(--text-secondary);">
-                            Pronto para bipar crachá
-                        </span>
-                    </div>
 
-                    <form onsubmit="handleTeamScanSubmit(event)" class="flex flex-col sm:flex-row gap-2">
-                        <div class="relative flex-1 min-w-0">
-                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i data-lucide="scan-barcode" class="w-4 h-4" style="color: var(--accent);"></i>
-                            </span>
-                            <input
-                                type="text"
-                                id="simBadgeScanInput"
-                                autocomplete="off"
-                                autocorrect="off"
-                                autocapitalize="off"
-                                spellcheck="false"
-                                oninput="handleTeamBadgeInput(this.value)"
-                                onkeydown="handleTeamBadgeKeyDown(event)"
-                                placeholder="Bipe ou digite o crachá para alocar direto no portão selecionado..."
-                                class="clean-input w-full pl-10 pr-3 py-2.5 rounded-xl font-mono text-sm font-bold"
-                            >
-                        </div>
-                        <button
-                            type="submit"
-                            class="btn-primary px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
-                        >
-                            <i data-lucide="user-check" class="w-4 h-4"></i>
-                            Bipar / Alocar
-                        </button>
-                    </form>
-                </div>
+                        <form onsubmit="handleTeamScanSubmit(event)" class="flex flex-col sm:flex-row gap-2">
+                            <div class="relative flex-1 min-w-0">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i data-lucide="scan-barcode" class="w-4 h-4" style="color: var(--accent);"></i>
+                                </span>
+                                <input
+                                    type="text"
+                                    id="simBadgeScanInput"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                    oninput="handleTeamBadgeInput(this.value)"
+                                    onkeydown="handleTeamBadgeKeyDown(event)"
+                                    placeholder="Bipe o crachá aqui..."
+                                    class="clean-input w-full pl-10 pr-3 py-2.5 rounded-xl font-mono text-sm font-bold"
+                                >
+                            </div>
 
-                <!-- CONTROLES DE SIMULAÇÃO (POSTO ATIVO, HABILIDADE DE REFERÊNCIA E FILTRO) -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 surface-subtle p-3.5 rounded-2xl">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">
-                            Posto / Portão Ativo para Alocar
-                        </label>
-                        <select id="simTargetStationSelect" onchange="setActiveSimStation(this.value)" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold"></select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">
-                            Habilidade de Referência do Posto
-                        </label>
-                        <select id="simReferenceSkillSelect" onchange="renderTeamSimulator()" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold"></select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">
-                            Filtro Rápido de Candidatos
-                        </label>
-                        <input
-                            type="text"
-                            id="simCandidateSearch"
-                            oninput="renderTeamSimulator()"
-                            placeholder="Filtrar por nome, matrícula ou função..."
-                            class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm"
-                        >
-                    </div>
-                </div>
-
-                <!-- GRADE VISUAL: CARTÕES DE PORTÕES (7 cols) + DISPONÍVEIS (5 cols) -->
-                <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
-                    <!-- COLUNA ESQUERDA: PORTÕES / POSTOS MONTADOS -->
-                    <div class="xl:col-span-7 space-y-3 min-w-0">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">
-                                Equipes / Portões em Simulação
-                            </span>
-                            <span id="simSummaryBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full surface-subtle" style="color: var(--accent);">
-                                0 alocados
-                            </span>
-                        </div>
-                        <div id="simStationsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
-                    </div>
-
-                    <!-- COLUNA DIREITA: BANCO DE OPERADORES DISPONÍVEIS -->
-                    <div class="xl:col-span-5 space-y-3 min-w-0">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">
-                                Operadores Disponíveis
-                            </span>
-                            <span id="simAvailableCount" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full surface-subtle">
-                                0
-                            </span>
-                        </div>
-                        <div id="simAvailableList" class="surface-subtle rounded-2xl p-3 space-y-2 max-h-[460px] overflow-y-auto"></div>
-                    </div>
-                </div>
-
-                <!-- RELATÓRIO DA SIMULAÇÃO -->
-                <div class="pt-4 border-t space-y-3 min-w-0" style="border-color: var(--border-line);">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
-                                <i data-lucide="file-text" class="w-4 h-4" style="color: var(--accent);"></i>
-                                Relatório da Dinâmica / Escala Simulada
-                            </h3>
-                            <p class="text-[11px]" style="color: var(--text-muted);">
-                                Resumo pronto para conferência, cópia rápida ou exportação.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
                             <button
                                 type="button"
-                                onclick="copyTeamReportText()"
-                                class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                                id="btnTeamCamera"
+                                onclick="toggleCameraScanner('equipe')"
+                                class="px-3.5 py-2.5 rounded-xl text-xs font-semibold surface hover:opacity-90 flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
+                                style="border: 1px solid var(--border-line);"
                             >
-                                <i data-lucide="copy" class="w-3.5 h-3.5 text-blue-500"></i>
-                                Copiar Relatório
+                                <i data-lucide="camera" class="w-4 h-4 text-blue-500"></i>
+                                <span id="btnTeamCameraLabel">Câmera</span>
                             </button>
+
                             <button
                                 type="button"
-                                onclick="downloadTeamReportTXT()"
-                                class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                                id="btnToggleOperatorPicker"
+                                onclick="toggleOperatorPicker()"
+                                class="btn-primary px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
                             >
-                                <i data-lucide="file-down" class="w-3.5 h-3.5 text-emerald-500"></i>
-                                Baixar .TXT
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                <span>Alocar</span>
                             </button>
-                            <button
-                                type="button"
-                                onclick="exportTeamReportXLSX()"
-                                class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-primary hover:opacity-95 flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <i data-lucide="sheet" class="w-3.5 h-3.5"></i>
-                                Exportar .XLSX
-                            </button>
+                        </form>
+
+                        <!-- SELETOR INTERATIVO DE OPERADORES PARA ALOCAR NO PORTÃO -->
+                        <div id="simOperatorPickerBox" class="hidden pt-3 border-t space-y-2.5 min-w-0" style="border-color: var(--border-line);">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span id="simPickerTitle" class="text-xs font-extrabold" style="color: var(--accent);">
+                                    Selecionar operadores para alocar
+                                </span>
+                                <div class="flex items-center gap-2">
+                                    <span id="simPickerCountBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full surface">0</span>
+                                    <button
+                                        type="button"
+                                        onclick="toggleOperatorPicker(false)"
+                                        class="text-xs font-semibold px-2 py-0.5 rounded-lg hover:bg-slate-500/10 cursor-pointer"
+                                        style="color: var(--text-secondary);"
+                                    >
+                                        Fechar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="relative min-w-0">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5" style="color: var(--text-muted);"></i>
+                                <input
+                                    type="text"
+                                    id="simPickerSearchInput"
+                                    oninput="renderOperatorPickerList()"
+                                    placeholder="Filtrar operador por matrícula, nome ou função..."
+                                    class="clean-input w-full pl-9 pr-3 py-2 rounded-xl text-xs sm:text-sm"
+                                >
+                            </div>
+
+                            <div id="simOperatorPickerList" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <!-- CÂMERA EMBUTIDA NA MONTAGEM DE EQUIPE -->
+                        <div id="teamCameraBox" class="hidden pt-3 border-t space-y-2 min-w-0" style="border-color: var(--border-line);">
+                            <div class="flex items-center justify-between gap-2">
+                                <span id="teamCameraTitle" class="text-xs font-bold truncate" style="color: var(--accent);">
+                                    Câmera ativa — alocar no portão selecionado
+                                </span>
+                                <div class="flex items-center gap-1.5 flex-shrink-0">
+                                    <button
+                                        type="button"
+                                        id="btnTeamFlash"
+                                        onclick="toggleCameraFlash()"
+                                        class="hidden text-xs font-semibold px-2 py-1 rounded-lg bg-amber-500/15 text-amber-500 flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Flash
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="stopCameraScanner()"
+                                        class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-500/15 text-red-500 cursor-pointer"
+                                    >
+                                        Fechar
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="relative rounded-xl overflow-hidden bg-black aspect-video max-h-64 mx-auto w-full flex items-center justify-center">
+                                <video id="teamCameraPreview" class="w-full h-full object-cover" playsinline muted></video>
+                                <div class="scanner-laser"></div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]" style="color: var(--text-muted);">
+                                <span id="teamCameraCaption" class="font-mono">Aponte o código de barras para a câmera</span>
+                                <label class="font-semibold text-blue-500 hover:underline cursor-pointer flex items-center gap-1">
+                                    <i data-lucide="image" class="w-3.5 h-3.5"></i> Foto do código
+                                    <input type="file" accept="image/*" capture="environment" onchange="handlePhotoBarcode(event)" class="hidden">
+                                </label>
+                            </div>
                         </div>
                     </div>
 
-                    <pre
-                        id="simReportOutput"
-                        class="surface-subtle rounded-2xl p-4 font-mono text-xs overflow-x-auto whitespace-pre leading-relaxed max-h-[300px] overflow-y-auto"
-                    ></pre>
+                    <!-- PRÉVIA COMPACTA DO PORTÃO ATIVO -->
+                    <div id="simActiveStationPreview" class="space-y-2 min-w-0"></div>
                 </div>
             </div>
         </section>
@@ -1170,6 +1167,30 @@
         </section>
 
     </main>
+
+    <!-- JANELA MODAL ENXUTA E INTERATIVA: EQUIPES POR PORTÃO -->
+    <div id="teamsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="surface rounded-2xl max-w-3xl w-full p-4 sm:p-6 shadow-xl space-y-4 my-6 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--border-line);">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="users" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-base sm:text-lg font-extrabold truncate">Equipes por Portão</h2>
+                        <p id="teamsModalTotalBadge" class="text-[11px] font-mono font-semibold" style="color: var(--text-secondary);">0 alocados</p>
+                    </div>
+                </div>
+
+                <button type="button" onclick="closeTeamsModal()" class="p-2 rounded-xl surface-subtle hover:opacity-85 cursor-pointer flex-shrink-0" title="Fechar">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- GRADE INTERATIVA DAS EQUIPES -->
+            <div id="simStationsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+    </div>
 
     <!-- MODAL DE REGRAS DE PREFIXO E BASE -->
     <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -1414,7 +1435,7 @@
         let simStations = DEFAULT_SIM_STATIONS.map((s) => ({ ...s }));
         let simAssignments = {}; // { [stationId]: [matricula1, matricula2, ...] }
         let activeSimStationId = 'portao-7';
-        let lastGeneratedReportText = '';
+        let operatorPickerOpen = false;
         let teamScanTimer = null;
         let lastTeamScanCode = '';
         let lastTeamScanAt = 0;
@@ -1424,11 +1445,12 @@
         let lastAutoSearched = '';
         let lastAutoSearchedAt = 0;
 
-        // Câmera
+        // Câmera unificada ('leitura' ou 'equipe')
         let cameraStream = null;
         let cameraTrack = null;
         let cameraFlashOn = false;
         let cameraRunning = false;
+        let cameraMode = 'leitura';
         let cameraDetectTimer = null;
         let lastCameraCode = '';
         let lastCameraAt = 0;
@@ -1444,7 +1466,7 @@
             updateRuleSummary();
             populateDashboardFilterOptions();
             renderDashboard();
-            prepareNewOperatorForm();
+            prepareNewOperatorForm('', false);
             renderManagementList();
             renderTeamSimulator();
             focusScannerField();
@@ -1454,12 +1476,41 @@
                 const readingTab = document.getElementById('screen-leitura');
                 if (!readingTab || readingTab.classList.contains('hidden')) return;
                 if (!document.getElementById('settingsModal').classList.contains('hidden')) return;
+                if (!document.getElementById('teamsModal').classList.contains('hidden')) return;
                 if (e.target.closest('button, input, textarea, select, label, a')) return;
                 focusScannerField();
             });
 
             syncEmployees(false);
         });
+
+        /* =====================================================================
+           ACORDEÃO DA TELA GESTÃO (RECOLHIDO POR PADRÃO, EXPANDE AO CLICAR)
+           ===================================================================== */
+        function setMgmtSectionOpen(sectionKey, open) {
+            const body = document.getElementById(`body-${sectionKey}`);
+            const chevron = document.getElementById(`chevron-${sectionKey}`);
+            if (!body) return;
+            body.classList.toggle('hidden', !open);
+            if (chevron) chevron.classList.toggle('is-open', open);
+            const btn = body.previousElementSibling;
+            if (btn && btn.hasAttribute('aria-expanded')) {
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleMgmtSection(sectionKey) {
+            const body = document.getElementById(`body-${sectionKey}`);
+            if (!body) return;
+            const willOpen = body.classList.contains('hidden');
+            setMgmtSectionOpen(sectionKey, willOpen);
+            if (willOpen && sectionKey === 'equipe') {
+                renderTeamSimulator();
+            } else if (willOpen && sectionKey === 'operadores') {
+                renderManagementList();
+            }
+        }
 
         function handleCloudClientReady() {
             initCloudClient();
@@ -1488,6 +1539,13 @@
             img.classList.add('hidden');
             const textLogo = document.getElementById('logoGrendeneText');
             if (textLogo) textLogo.classList.remove('hidden');
+        }
+
+        function updateOperatorBadges() {
+            const count = operators.length;
+            document.getElementById('navOperadoresCount').textContent = count;
+            const accBadge = document.getElementById('accOperadoresBadge');
+            if (accBadge) accBadge.textContent = count;
         }
 
         function loadLocalData() {
@@ -1549,13 +1607,13 @@
                 console.warn('Erro ao carregar dados locais:', err);
                 operators = SEED_OPERATORS.map(normalizeOperatorRecord).filter(Boolean);
             }
-            document.getElementById('navOperadoresCount').textContent = operators.length;
+            updateOperatorBadges();
         }
 
         function saveOperatorsLocal() {
             localStorage.setItem(STORAGE_KEYS.OPERATORS, JSON.stringify(operators));
             localStorage.setItem(STORAGE_KEYS.SKILLS_CATALOG, JSON.stringify(skillCatalog));
-            document.getElementById('navOperadoresCount').textContent = operators.length;
+            updateOperatorBadges();
             populateDashboardFilterOptions();
             renderDashboard();
             renderTeamSimulator();
@@ -2064,14 +2122,14 @@
         function openCurrentOperatorInManagement() {
             const mat = document.getElementById('foundOperatorMatricula').textContent.trim();
             if (mat && mat !== '—') {
-                loadOperatorIntoManagementForm(mat);
+                loadOperatorIntoManagementForm(mat, true);
                 switchTab('gestao');
             }
         }
 
         function openMissingOperatorInManagement() {
             const mat = normalizeBadgeToEightDigits(document.getElementById('missingMatriculaValue').textContent.trim());
-            prepareNewOperatorForm(mat);
+            prepareNewOperatorForm(mat, true);
             switchTab('gestao');
         }
 
@@ -2080,6 +2138,7 @@
            ===================================================================== */
         function renderManagementList() {
             const listEl = document.getElementById('mgmtOperatorsList');
+            if (!listEl) return;
             const q = String(document.getElementById('mgmtSearchInput')?.value || '').toLowerCase().trim();
             const currentKey = document.getElementById('mgmtOriginalMatricula')?.value || '';
 
@@ -2094,7 +2153,7 @@
             });
 
             if (filtered.length === 0) {
-                listEl.innerHTML = `<p class="text-xs text-center py-6" style="color: var(--text-muted);">Nenhum operador encontrado.</p>`;
+                listEl.innerHTML = `<p class="col-span-full text-xs text-center py-6" style="color: var(--text-muted);">Nenhum operador encontrado.</p>`;
                 return;
             }
 
@@ -2105,7 +2164,7 @@
                 return `
                     <button
                         type="button"
-                        onclick="loadOperatorIntoManagementForm('${escapeJS(op.matricula)}')"
+                        onclick="loadOperatorIntoManagementForm('${escapeJS(op.matricula)}', true)"
                         class="w-full text-left p-3 rounded-xl transition cursor-pointer flex items-center justify-between gap-2 ${isSelected ? 'ring-2 ring-blue-600' : ''}"
                         style="background-color: var(--bg-subtle); border: 1px solid var(--border-line);"
                     >
@@ -2126,9 +2185,9 @@
             }).join('');
         }
 
-        function prepareNewOperatorForm(prefillMatricula = '') {
+        function prepareNewOperatorForm(prefillMatricula = '', expandSection = false) {
             document.getElementById('mgmtModeLabel').textContent = 'Novo Cadastro';
-            document.getElementById('mgmtEditorHeading').textContent = 'Cadastrar Operador, Nível e Habilidades';
+            document.getElementById('accCadastroTitle').textContent = 'Cadastrar operador, nível e habilidades';
             document.getElementById('btnDeleteOperator').classList.add('hidden');
             document.getElementById('mgmtOriginalMatricula').value = '';
             document.getElementById('mgmtMatricula').value = prefillMatricula || '';
@@ -2139,15 +2198,18 @@
             setOperatorLevel(0);
             renderSkillsMatrix();
             renderManagementList();
+            if (expandSection) {
+                setMgmtSectionOpen('cadastro', true);
+            }
             lucide.createIcons();
         }
 
-        function loadOperatorIntoManagementForm(matricula) {
+        function loadOperatorIntoManagementForm(matricula, expandSection = true) {
             const op = operators.find((item) => item.matricula === matricula);
             if (!op) return;
 
             document.getElementById('mgmtModeLabel').textContent = 'Editando Operador';
-            document.getElementById('mgmtEditorHeading').textContent = op.nome;
+            document.getElementById('accCadastroTitle').textContent = `Cadastrar operador, nível e habilidades — ${op.nome}`;
             document.getElementById('btnDeleteOperator').classList.remove('hidden');
             document.getElementById('mgmtOriginalMatricula').value = op.matricula;
             document.getElementById('mgmtMatricula').value = op.matricula;
@@ -2161,6 +2223,9 @@
             setOperatorLevel(parseInt(op.nivelGeral, 10) || 0);
             renderSkillsMatrix();
             renderManagementList();
+            if (expandSection) {
+                setMgmtSectionOpen('cadastro', true);
+            }
             lucide.createIcons();
         }
 
@@ -2273,7 +2338,7 @@
             document.getElementById('mgmtOriginalMatricula').value = matricula;
             document.getElementById('mgmtMatricula').value = matricula;
             document.getElementById('mgmtModeLabel').textContent = 'Operador Salvo';
-            document.getElementById('mgmtEditorHeading').textContent = nome;
+            document.getElementById('accCadastroTitle').textContent = `Cadastrar operador, nível e habilidades — ${nome}`;
             document.getElementById('btnDeleteOperator').classList.remove('hidden');
 
             const synced = await persistOperatorRemote(record);
@@ -2296,13 +2361,128 @@
             saveSimulatorState();
             saveOperatorsLocal();
             await deleteOperatorRemote(mat);
-            prepareNewOperatorForm();
+            prepareNewOperatorForm('', false);
             showToast(`Operador ${mat} excluído.`, 'info');
         }
 
         /* =====================================================================
-           SIMULADOR DE DINÂMICA / MONTAGEM VISUAL DE EQUIPES + BIPAGEM DIRETA
+           MONTAGEM DE EQUIPES POR PORTÃO + SELETOR DE OPERADORES + BIPAGEM
            ===================================================================== */
+        function toggleOperatorPicker(forceState) {
+            const box = document.getElementById('simOperatorPickerBox');
+            if (!box) return;
+            const nextState = typeof forceState === 'boolean' ? forceState : box.classList.contains('hidden');
+            operatorPickerOpen = nextState;
+            box.classList.toggle('hidden', !nextState);
+            if (nextState) {
+                renderOperatorPickerList();
+                const searchInput = document.getElementById('simPickerSearchInput');
+                if (searchInput) searchInput.focus();
+            }
+            lucide.createIcons();
+        }
+
+        function renderOperatorPickerList() {
+            const box = document.getElementById('simOperatorPickerBox');
+            const listEl = document.getElementById('simOperatorPickerList');
+            const titleEl = document.getElementById('simPickerTitle');
+            const countBadge = document.getElementById('simPickerCountBadge');
+            if (!box || box.classList.contains('hidden') || !listEl) return;
+
+            const activeStation = simStations.find((s) => s.id === activeSimStationId) || simStations[0];
+            if (titleEl && activeStation) {
+                titleEl.textContent = `Selecionar operadores para ${activeStation.name}`;
+            }
+
+            const q = String(document.getElementById('simPickerSearchInput')?.value || '').toLowerCase().trim();
+            const stationToGateMap = new Map();
+            simStations.forEach((st) => {
+                (simAssignments[st.id] || []).forEach((m) => {
+                    stationToGateMap.set(m, st);
+                });
+            });
+
+            const filtered = operators
+                .filter((op) => {
+                    if (!q) return true;
+                    return op.matricula.toLowerCase().includes(q)
+                        || op.nome.toLowerCase().includes(q)
+                        || (op.funcao && op.funcao.toLowerCase().includes(q))
+                        || (op.lotacao && op.lotacao.toLowerCase().includes(q));
+                })
+                .sort((a, b) => {
+                    const aInCurrent = activeStation && (simAssignments[activeStation.id] || []).includes(a.matricula);
+                    const bInCurrent = activeStation && (simAssignments[activeStation.id] || []).includes(b.matricula);
+                    const aAssigned = stationToGateMap.has(a.matricula);
+                    const bAssigned = stationToGateMap.has(b.matricula);
+                    if (aInCurrent !== bInCurrent) return aInCurrent ? 1 : -1;
+                    if (aAssigned !== bAssigned) return aAssigned ? 1 : -1;
+                    return a.nome.localeCompare(b.nome);
+                });
+
+            if (countBadge) countBadge.textContent = `${filtered.length}`;
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<p class="col-span-full text-xs text-center py-4" style="color: var(--text-muted);">Nenhum operador encontrado.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.slice(0, 80).map((op) => {
+                const lvl = parseInt(op.nivelGeral, 10) || 0;
+                const assignedGate = stationToGateMap.get(op.matricula);
+                const inActiveGate = activeStation && assignedGate && assignedGate.id === activeStation.id;
+
+                let actionBtnHtml = '';
+                if (inActiveGate) {
+                    actionBtnHtml = `
+                        <button
+                            type="button"
+                            onclick="unassignOperatorFromStation('${escapeJS(activeStation.id)}', '${escapeJS(op.matricula)}'); renderOperatorPickerList();"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:opacity-90 cursor-pointer flex-shrink-0"
+                        >
+                            No portão ✓
+                        </button>
+                    `;
+                } else {
+                    const gateTag = assignedGate ? ` (${escapeHTML(extractGateBadgeLabel(assignedGate.name))})` : '';
+                    actionBtnHtml = `
+                        <button
+                            type="button"
+                            onclick="assignOperatorToStation('${escapeJS(op.matricula)}'); renderOperatorPickerList();"
+                            class="btn-primary px-2.5 py-1.5 rounded-lg text-[11px] font-bold hover:opacity-95 cursor-pointer flex-shrink-0"
+                        >
+                            + Alocar${gateTag}
+                        </button>
+                    `;
+                }
+
+                return `
+                    <div class="surface p-2.5 rounded-xl flex items-center justify-between gap-2 min-w-0">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-mono text-[11px] font-extrabold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
+                                <span class="text-xs font-bold truncate">${escapeHTML(op.nome)}</span>
+                            </div>
+                            <p class="text-[11px] truncate" style="color: var(--text-secondary);">
+                                Nv ${lvl} • ${escapeHTML(op.funcao || 'Sem função')}
+                            </p>
+                        </div>
+                        ${actionBtnHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openTeamsModal() {
+            renderTeamSimulator();
+            document.getElementById('teamsModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeTeamsModal() {
+            document.getElementById('teamsModal').classList.add('hidden');
+        }
+
         function extractGateBadgeLabel(stationName) {
             const text = String(stationName || '').trim();
             const match = text.match(/(\d+\s*[A-Za-z]?)/);
@@ -2310,11 +2490,24 @@
             return text.slice(0, 4).toUpperCase() || 'PT';
         }
 
+        function getInitials(name) {
+            return String(name || '')
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join('')
+                .toUpperCase() || 'OP';
+        }
+
         function setActiveSimStation(stationId, focusScan = false) {
             if (simStations.some((s) => s.id === stationId)) {
                 activeSimStationId = stationId;
                 renderTeamSimulator();
-                if (focusScan) {
+                if (operatorPickerOpen) {
+                    renderOperatorPickerList();
+                }
+                if (focusScan && !operatorPickerOpen) {
                     const el = document.getElementById('simBadgeScanInput');
                     if (el) el.focus();
                 }
@@ -2368,8 +2561,9 @@
                 const clean = normalizeBadgeToEightDigits(raw);
                 processTeamBadgeAllocation(raw, clean);
                 inputEl.value = '';
+            } else {
+                toggleOperatorPicker();
             }
-            if (inputEl) inputEl.focus();
         }
 
         function processTeamBadgeAllocation(rawCode, cleanMatricula) {
@@ -2448,47 +2642,12 @@
             activeSimStationId = id;
             saveSimulatorState();
             renderTeamSimulator();
-            showToast(`"${cleanName}" adicionado ao simulador.`, 'success');
-        }
-
-        function renameSimulatorStation(stationId) {
-            const st = simStations.find((s) => s.id === stationId);
-            if (!st) return;
-            const nextName = prompt('Novo nome do Portão / Posto:', st.name);
-            if (nextName === null) return;
-            const trimmed = String(nextName).trim();
-            if (!trimmed) return;
-            st.name = trimmed;
-            saveSimulatorState();
-            renderTeamSimulator();
-        }
-
-        function changeSimulatorStationMeta(stationId, delta) {
-            const st = simStations.find((s) => s.id === stationId);
-            if (!st) return;
-            st.meta = Math.max(1, Math.min(20, (parseInt(st.meta, 10) || 4) + delta));
-            saveSimulatorState();
-            renderTeamSimulator();
-        }
-
-        function removeSimulatorStation(stationId) {
-            if (simStations.length <= 1) {
-                showToast('Mantenha ao menos 1 posto/portão na simulação.', 'warning');
-                return;
-            }
-            simStations = simStations.filter((s) => s.id !== stationId);
-            delete simAssignments[stationId];
-            if (activeSimStationId === stationId) {
-                activeSimStationId = simStations[0].id;
-            }
-            saveSimulatorState();
-            renderTeamSimulator();
-            showToast('Posto removido da simulação.', 'info');
+            showToast(`"${cleanName}" adicionado.`, 'success');
         }
 
         function assignOperatorToStation(matricula, stationId = activeSimStationId) {
             if (!stationId || !simStations.some((s) => s.id === stationId)) {
-                showToast('Selecione ou crie um portão/posto primeiro.', 'warning');
+                showToast('Selecione ou crie um portão primeiro.', 'warning');
                 return;
             }
             Object.keys(simAssignments).forEach((stId) => {
@@ -2498,6 +2657,15 @@
                 simAssignments[stationId] = [];
             }
             simAssignments[stationId].push(matricula);
+            const station = simStations.find((s) => s.id === stationId);
+            const op = operators.find((o) => o.matricula === matricula);
+            if (station && op) {
+                const feedbackEl = document.getElementById('simLastScanFeedback');
+                if (feedbackEl) {
+                    feedbackEl.textContent = `${op.nome} (${op.matricula}) → ${station.name}`;
+                    feedbackEl.className = 'text-[11px] font-mono font-bold text-emerald-600 truncate';
+                }
+            }
             saveSimulatorState();
             renderTeamSimulator();
         }
@@ -2513,58 +2681,48 @@
             simAssignments = {};
             saveSimulatorState();
             renderTeamSimulator();
-            showToast('Equipes simuladas limpas.', 'info');
-        }
-
-        function resetSimulatorStations() {
-            simStations = DEFAULT_SIM_STATIONS.map((s) => ({ ...s }));
-            activeSimStationId = simStations[0].id;
-            saveSimulatorState();
-            renderTeamSimulator();
-            showToast('Portões padrão restaurados (7, 8, 8B, 10).', 'info');
+            showToast('Equipes limpas.', 'info');
         }
 
         function renderTeamSimulator() {
             const gateBarEl = document.getElementById('simGateSelectorBar');
             const stationSelect = document.getElementById('simTargetStationSelect');
-            const skillSelect = document.getElementById('simReferenceSkillSelect');
+            const activePreviewEl = document.getElementById('simActiveStationPreview');
             const stationsGrid = document.getElementById('simStationsGrid');
-            const availList = document.getElementById('simAvailableList');
-            if (!gateBarEl || !stationSelect || !skillSelect || !stationsGrid || !availList) return;
+            if (!gateBarEl || !stationSelect || !activePreviewEl) return;
 
             if (!simStations.some((s) => s.id === activeSimStationId)) {
                 activeSimStationId = simStations[0]?.id || '';
             }
 
-            const activeStation = simStations.find((s) => s.id === activeSimStationId);
-            const activePill = document.getElementById('simActiveGatePill');
-            if (activePill && activeStation) {
-                activePill.textContent = activeStation.name;
+            const activeStation = simStations.find((s) => s.id === activeSimStationId) || simStations[0];
+            const teamCamTitle = document.getElementById('teamCameraTitle');
+            if (teamCamTitle && activeStation) {
+                teamCamTitle.textContent = `Câmera ativa — alocar em ${activeStation.name}`;
             }
-
-            const prevSkill = skillSelect.value;
-            const allSkills = Array.from(new Set([...skillCatalog, ...operators.flatMap((o) => Object.keys(o.habilidades || {}))]));
 
             stationSelect.innerHTML = simStations
                 .map((st) => `<option value="${escapeHTML(st.id)}">${escapeHTML(st.name)} (${(simAssignments[st.id] || []).length}/${st.meta})</option>`)
                 .join('');
             stationSelect.value = activeSimStationId;
 
-            skillSelect.innerHTML =
-                `<option value="">Nível Geral do Operador</option>` +
-                allSkills.map((sk) => `<option value="${escapeHTML(sk)}">${escapeHTML(sk)}</option>`).join('');
-            if (prevSkill && Array.from(skillSelect.options).some((o) => o.value === prevSkill)) {
-                skillSelect.value = prevSkill;
-            }
-            const refSkill = skillSelect.value;
-
             const opMap = new Map(operators.map((o) => [o.matricula, o]));
-            const assignedSet = new Set();
             let totalAssigned = 0;
 
-            // Barra horizontal estilo Visualização do CD
-            gateBarEl.innerHTML = simStations.map((st) => {
+            simStations.forEach((st) => {
                 const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
+                simAssignments[st.id] = mats;
+                totalAssigned += mats.length;
+            });
+
+            const summaryBadge = document.getElementById('simSummaryBadge');
+            if (summaryBadge) summaryBadge.textContent = `${totalAssigned}`;
+
+            const modalTotalBadge = document.getElementById('teamsModalTotalBadge');
+            if (modalTotalBadge) modalTotalBadge.textContent = `${totalAssigned} operador(es) em ${simStations.length} portão(ões)`;
+
+            gateBarEl.innerHTML = simStations.map((st) => {
+                const mats = simAssignments[st.id] || [];
                 const isSelected = st.id === activeSimStationId;
                 const hasTeam = mats.length > 0;
                 const badgeNum = extractGateBadgeLabel(st.name);
@@ -2584,7 +2742,7 @@
                     <button
                         type="button"
                         onclick="setActiveSimStation('${escapeJS(st.id)}', true)"
-                        class="min-w-[116px] sm:min-w-[132px] px-3 py-2.5 rounded-xl text-left transition cursor-pointer flex-shrink-0 flex flex-col justify-between gap-1.5"
+                        class="min-w-[110px] sm:min-w-[126px] px-3 py-2 rounded-xl text-left transition cursor-pointer flex-shrink-0 flex flex-col justify-between gap-1"
                         style="${blockStyle}"
                     >
                         <div class="flex items-center justify-between gap-1.5">
@@ -2600,278 +2758,131 @@
                         </span>
                     </button>
                 `;
-            }).join('') + `
-                <button
-                    type="button"
-                    onclick="addSimulatorStation()"
-                    title="Adicionar novo portão na barra"
-                    class="min-w-[54px] px-3 py-2.5 rounded-xl border border-dashed flex flex-col items-center justify-center gap-1 hover:opacity-85 transition cursor-pointer flex-shrink-0"
-                    style="border-color: var(--border-line); color: var(--text-secondary);"
-                >
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span class="text-[10px] font-bold">Portão</span>
-                </button>
-            `;
-
-            // Grade de cartões detalhados de cada portão/posto
-            stationsGrid.innerHTML = simStations.map((st) => {
-                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
-                simAssignments[st.id] = mats;
-                mats.forEach((m) => assignedSet.add(m));
-                totalAssigned += mats.length;
-
-                const isTarget = st.id === activeSimStationId;
-                const aptosCount = mats.filter((m) => {
-                    const op = opMap.get(m);
-                    const score = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : (parseInt(op.nivelGeral, 10) || 0);
-                    return score >= 3;
-                }).length;
-
-                const membersHtml = mats.length === 0
-                    ? `<p class="text-xs py-4 text-center rounded-xl border border-dashed" style="color: var(--text-muted); border-color: var(--border-line);">Bipe um crachá ou clique em Alocar.</p>`
-                    : mats.map((m) => {
-                        const op = opMap.get(m);
-                        const genLvl = parseInt(op.nivelGeral, 10) || 0;
-                        const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : genLvl;
-                        const badgeCls = skLvl >= 3
-                            ? 'bg-emerald-500/15 text-emerald-600'
-                            : (skLvl >= 1 ? 'bg-amber-500/15 text-amber-600' : 'surface text-slate-600');
-                        return `
-                            <div class="surface p-2.5 rounded-xl flex items-center justify-between gap-2 min-w-0">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="font-mono text-[11px] font-bold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
-                                        <span class="text-xs font-bold truncate">${escapeHTML(op.nome)}</span>
-                                    </div>
-                                    <p class="text-[11px] truncate" style="color: var(--text-secondary);">
-                                        ${escapeHTML(op.funcao || 'Sem função')} • Nv Geral ${genLvl}
-                                    </p>
-                                </div>
-                                <div class="flex items-center gap-1.5 flex-shrink-0">
-                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${badgeCls}" title="${refSkill ? escapeHTML(refSkill) : 'Nível Geral'}">
-                                        ${refSkill ? `${skLvl}/4` : `Nv ${genLvl}`}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onclick="unassignOperatorFromStation('${escapeJS(st.id)}', '${escapeJS(op.matricula)}')"
-                                        title="Remover do posto"
-                                        class="p-1 rounded-lg hover:bg-red-500/15 text-red-500 cursor-pointer"
-                                    >
-                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-
-                return `
-                    <div
-                        class="surface-subtle rounded-2xl p-3.5 space-y-3 min-w-0 ${isTarget ? 'ring-2 ring-blue-600' : ''}"
-                    >
-                        <div class="flex items-start justify-between gap-2 pb-2 border-b" style="border-color: var(--border-line);">
-                            <button
-                                type="button"
-                                onclick="setActiveSimStation('${escapeJS(st.id)}', true)"
-                                class="text-left min-w-0 flex-1 cursor-pointer"
-                            >
-                                <div class="flex items-center gap-1.5">
-                                    <span class="w-2 h-2 rounded-full ${isTarget ? 'bg-blue-600' : 'bg-slate-400'}"></span>
-                                    <h3 class="text-sm font-extrabold truncate">${escapeHTML(st.name)}</h3>
-                                </div>
-                                <p class="text-[11px] font-mono mt-0.5" style="color: var(--text-secondary);">
-                                    ${mats.length}/${st.meta} vaga(s) • ${aptosCount} apto(s)
-                                </p>
-                            </button>
-
-                            <div class="flex items-center gap-1 flex-shrink-0">
-                                <button type="button" onclick="changeSimulatorStationMeta('${escapeJS(st.id)}', -1)" title="Diminuir meta" class="w-6 h-6 rounded-lg surface text-xs font-bold cursor-pointer">-</button>
-                                <button type="button" onclick="changeSimulatorStationMeta('${escapeJS(st.id)}', 1)" title="Aumentar meta" class="w-6 h-6 rounded-lg surface text-xs font-bold cursor-pointer">+</button>
-                                <button type="button" onclick="renameSimulatorStation('${escapeJS(st.id)}')" title="Renomear" class="p-1 rounded-lg surface hover:opacity-85 cursor-pointer">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                </button>
-                                <button type="button" onclick="removeSimulatorStation('${escapeJS(st.id)}')" title="Excluir posto" class="p-1 rounded-lg surface text-red-500 hover:bg-red-500/10 cursor-pointer">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="space-y-2">${membersHtml}</div>
-                    </div>
-                `;
             }).join('');
 
-            // Lista de disponíveis
-            const q = String(document.getElementById('simCandidateSearch')?.value || '').toLowerCase().trim();
-            const availableOps = operators
-                .filter((op) => !assignedSet.has(op.matricula))
-                .filter((op) => {
-                    if (!q) return true;
-                    return op.matricula.toLowerCase().includes(q)
-                        || op.nome.toLowerCase().includes(q)
-                        || (op.funcao && op.funcao.toLowerCase().includes(q))
-                        || (op.lotacao && op.lotacao.toLowerCase().includes(q));
-                })
-                .sort((a, b) => {
-                    const sa = refSkill ? (parseInt((a.habilidades || {})[refSkill], 10) || 0) : (parseInt(a.nivelGeral, 10) || 0);
-                    const sb = refSkill ? (parseInt((b.habilidades || {})[refSkill], 10) || 0) : (parseInt(b.nivelGeral, 10) || 0);
-                    if (sb !== sa) return sb - sa;
-                    return a.nome.localeCompare(b.nome);
-                });
-
-            document.getElementById('simSummaryBadge').textContent = `${totalAssigned} alocado(s) em ${simStations.length} posto(s)`;
-            document.getElementById('simAvailableCount').textContent = `${availableOps.length} disp.`;
-
-            if (availableOps.length === 0) {
-                availList.innerHTML = `<p class="text-xs text-center py-6" style="color: var(--text-muted);">Nenhum operador disponível com este filtro.</p>`;
-            } else {
-                availList.innerHTML = availableOps.slice(0, 80).map((op) => {
-                    const genLvl = parseInt(op.nivelGeral, 10) || 0;
-                    const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : genLvl;
-                    return `
-                        <div class="surface p-2.5 rounded-xl flex items-center justify-between gap-2 min-w-0">
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="font-mono text-[11px] font-bold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
-                                    <span class="text-xs font-bold truncate">${escapeHTML(op.nome)}</span>
-                                </div>
-                                <p class="text-[11px] truncate" style="color: var(--text-secondary);">
-                                    ${escapeHTML(op.funcao || 'Sem função')} • ${refSkill ? `${escapeHTML(refSkill)}: ${skLvl}/4` : `Nível ${genLvl}`}
-                                </p>
+            if (activeStation) {
+                const activeMats = simAssignments[activeStation.id] || [];
+                if (activeMats.length === 0) {
+                    activePreviewEl.innerHTML = `
+                        <div class="px-3.5 py-2.5 rounded-xl surface-subtle flex items-center justify-between gap-2 text-xs" style="color: var(--text-muted);">
+                            <span><strong>${escapeHTML(activeStation.name)}</strong> sem operadores alocados ainda.</span>
+                            <button type="button" onclick="toggleOperatorPicker(true)" class="text-blue-500 font-semibold hover:underline cursor-pointer">Selecionar operadores</button>
+                        </div>
+                    `;
+                } else {
+                    activePreviewEl.innerHTML = `
+                        <div class="surface-subtle rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold" style="color: var(--accent);">
+                                    ${escapeHTML(activeStation.name)} (${activeMats.length}/${activeStation.meta})
+                                </span>
+                                <button type="button" onclick="openTeamsModal()" class="text-xs font-semibold text-blue-500 hover:underline cursor-pointer">
+                                    Ver Equipes
+                                </button>
                             </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${activeMats.map((m) => {
+                                    const op = opMap.get(m);
+                                    return `
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold surface" style="border: 1px solid var(--border-line);">
+                                            <span class="font-mono text-[11px] font-bold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
+                                            <span class="truncate max-w-[160px]">${escapeHTML(op.nome)}</span>
+                                            <button type="button" onclick="unassignOperatorFromStation('${escapeJS(activeStation.id)}', '${escapeJS(op.matricula)}')" class="text-red-500 hover:opacity-75 cursor-pointer" title="Remover">
+                                                <i data-lucide="x" class="w-3 h-3"></i>
+                                            </button>
+                                        </span>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            if (operatorPickerOpen) {
+                renderOperatorPickerList();
+            }
+
+            if (stationsGrid) {
+                stationsGrid.innerHTML = simStations.map((st) => {
+                    const mats = simAssignments[st.id] || [];
+                    const isTarget = st.id === activeSimStationId;
+                    const hasMembers = mats.length > 0;
+
+                    const membersHtml = !hasMembers
+                        ? `
                             <button
                                 type="button"
-                                onclick="assignOperatorToStation('${escapeJS(op.matricula)}')"
-                                class="btn-primary px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 flex-shrink-0 cursor-pointer"
+                                onclick="setActiveSimStation('${escapeJS(st.id)}', false); closeTeamsModal(); toggleOperatorPicker(true);"
+                                class="w-full py-4 px-3 rounded-xl border border-dashed text-center flex flex-col items-center justify-center gap-1 hover:bg-blue-500/5 transition cursor-pointer"
+                                style="border-color: var(--border-line); color: var(--text-muted);"
                             >
-                                <i data-lucide="plus" class="w-3 h-3"></i>
-                                Alocar
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                <span class="text-xs font-semibold">Vazio — clique para alocar</span>
                             </button>
+                        `
+                        : mats.map((m) => {
+                            const op = opMap.get(m);
+                            const genLvl = parseInt(op.nivelGeral, 10) || 0;
+                            const initials = getInitials(op.nome);
+                            return `
+                                <div class="surface p-2 rounded-xl flex items-center justify-between gap-2 min-w-0 hover:border-blue-500/50 transition">
+                                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                                        <span class="w-7 h-7 rounded-lg font-mono text-[11px] font-extrabold flex items-center justify-center flex-shrink-0 ${genLvl >= 3 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-blue-600/10 text-blue-600'}">
+                                            ${escapeHTML(initials)}
+                                        </span>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-xs font-bold truncate">${escapeHTML(op.nome)}</p>
+                                            <p class="text-[10px] font-mono" style="color: var(--text-muted);">${escapeHTML(op.matricula)}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-extrabold surface-subtle">
+                                            Nv ${genLvl}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onclick="unassignOperatorFromStation('${escapeJS(st.id)}', '${escapeJS(op.matricula)}')"
+                                            title="Remover do portão"
+                                            class="p-1 rounded-lg hover:bg-red-500/15 text-red-500 cursor-pointer transition"
+                                        >
+                                            <i data-lucide="user-minus" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+
+                    return `
+                        <div class="surface-subtle rounded-2xl p-3.5 space-y-2.5 min-w-0 ${isTarget ? 'ring-2 ring-blue-600' : ''}">
+                            <div class="flex items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-line);">
+                                <button
+                                    type="button"
+                                    onclick="setActiveSimStation('${escapeJS(st.id)}', true); closeTeamsModal();"
+                                    class="flex items-center gap-2 text-left min-w-0 flex-1 cursor-pointer group"
+                                    title="Selecionar este portão"
+                                >
+                                    <span class="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${hasMembers ? 'bg-emerald-600 text-white' : 'surface text-slate-500'}">
+                                        <i data-lucide="users" class="w-4 h-4"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <h3 class="text-sm font-extrabold truncate group-hover:text-blue-600 transition">${escapeHTML(st.name)}</h3>
+                                            ${isTarget ? '<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white">ATIVO</span>' : ''}
+                                        </div>
+                                        <p class="text-[11px] font-mono font-semibold" style="color: var(--text-secondary);">
+                                            ${mats.length}/${st.meta} na equipe
+                                        </p>
+                                    </div>
+                                </button>
+                            </div>
+                            <div class="space-y-1.5">${membersHtml}</div>
                         </div>
                     `;
                 }).join('');
             }
 
-            buildAndRenderTeamReport(opMap, refSkill);
             lucide.createIcons();
-        }
-
-        function buildAndRenderTeamReport(opMap, refSkill) {
-            const reportEl = document.getElementById('simReportOutput');
-            if (!reportEl) return;
-
-            const nowStr = new Date().toLocaleString('pt-BR');
-            const lines = [
-                '============================================================',
-                'GRENDENE — RELATÓRIO DE SIMULAÇÃO / MONTAGEM DE EQUIPES',
-                `Emitido em: ${nowStr}`,
-                `Critério avaliado: ${refSkill || 'Nível Geral do Operador'}`,
-                '============================================================',
-                ''
-            ];
-
-            let totalAllocated = 0;
-            let totalMeta = 0;
-
-            simStations.forEach((st) => {
-                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
-                totalAllocated += mats.length;
-                totalMeta += st.meta;
-
-                const statusGap = mats.length < st.meta
-                    ? `FALTA ${st.meta - mats.length} VAGA(S)`
-                    : (mats.length > st.meta ? `EXCEDENTE +${mats.length - st.meta}` : 'META ATINGIDA');
-
-                lines.push(`[${st.name.toUpperCase()}] — ${mats.length}/${st.meta} (${statusGap})`);
-
-                if (mats.length === 0) {
-                    lines.push('  • (Sem operadores alocados)');
-                } else {
-                    mats.forEach((m, idx) => {
-                        const op = opMap.get(m);
-                        const genLvl = parseInt(op.nivelGeral, 10) || 0;
-                        const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : genLvl;
-                        const scoreLabel = refSkill ? `${refSkill} ${skLvl}/4 | Nv Geral ${genLvl}` : `Nível Geral ${genLvl}`;
-                        lines.push(`  ${idx + 1}. ${op.matricula} — ${op.nome} (${scoreLabel})`);
-                    });
-                }
-                lines.push('');
-            });
-
-            lines.push('------------------------------------------------------------');
-            lines.push(`RESUMO GERAL: ${totalAllocated} operador(es) alocado(s) de ${totalMeta} vaga(s) planejada(s).`);
-            lines.push('============================================================');
-
-            lastGeneratedReportText = lines.join('\n');
-            reportEl.textContent = lastGeneratedReportText;
-        }
-
-        async function copyTeamReportText() {
-            if (!lastGeneratedReportText) return;
-            try {
-                await navigator.clipboard.writeText(lastGeneratedReportText);
-                showToast('Relatório copiado para a área de transferência.', 'success');
-            } catch (_) {
-                showToast('Não foi possível copiar automaticamente.', 'warning');
-            }
-        }
-
-        function downloadTeamReportTXT() {
-            if (!lastGeneratedReportText) return;
-            const blob = new Blob([lastGeneratedReportText], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `simulador_equipes_${todayStamp()}.txt`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('Relatório .TXT baixado.', 'success');
-        }
-
-        function exportTeamReportXLSX() {
-            if (typeof XLSX === 'undefined') {
-                showToast('Biblioteca de planilhas indisponível.', 'error');
-                return;
-            }
-            const opMap = new Map(operators.map((o) => [o.matricula, o]));
-            const refSkill = document.getElementById('simReferenceSkillSelect')?.value || '';
-            const rows = [];
-
-            simStations.forEach((st) => {
-                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
-                if (mats.length === 0) {
-                    rows.push({
-                        Posto_Portao: st.name,
-                        Meta_Vagas: st.meta,
-                        Alocados_No_Posto: 0,
-                        Matricula: '',
-                        Nome: '(Sem operador alocado)',
-                        Funcao: '',
-                        Nivel_Geral: '',
-                        Nota_Habilidade_Ref: refSkill ? `0 (${refSkill})` : ''
-                    });
-                } else {
-                    mats.forEach((m) => {
-                        const op = opMap.get(m);
-                        const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : '';
-                        rows.push({
-                            Posto_Portao: st.name,
-                            Meta_Vagas: st.meta,
-                            Alocados_No_Posto: mats.length,
-                            Matricula: op.matricula,
-                            Nome: op.nome,
-                            Funcao: op.funcao || '',
-                            Nivel_Geral: op.nivelGeral || 0,
-                            Nota_Habilidade_Ref: refSkill ? `${skLvl}/4 (${refSkill})` : `Nv ${op.nivelGeral || 0}`
-                        });
-                    });
-                }
-            });
-
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Relatorio_Equipes');
-            XLSX.writeFile(wb, `relatorio_equipes_${todayStamp()}.xlsx`);
-            showToast('Relatório .XLSX exportado.', 'success');
         }
 
         /* =====================================================================
@@ -3321,50 +3332,77 @@
         }
 
         function editFromDashboard(matricula) {
-            loadOperatorIntoManagementForm(matricula);
+            loadOperatorIntoManagementForm(matricula, true);
             switchTab('gestao');
         }
 
         /* =====================================================================
-           BIPADOR PELA CÂMERA (BARCODEDETECTOR + FOTO)
+           BIPADOR PELA CÂMERA (LEITURA E MONTAGEM DE EQUIPE)
            ===================================================================== */
-        async function toggleCameraScanner() {
-            if (cameraRunning) {
-                await stopCameraScanner();
+        function handleDetectedCameraValue(rawVal) {
+            const val = String(rawVal || '').trim();
+            if (!val) return;
+            const now = Date.now();
+            if (val === lastCameraCode && (now - lastCameraAt) < 1500) {
+                return;
+            }
+            lastCameraCode = val;
+            lastCameraAt = now;
+
+            if (cameraMode === 'equipe') {
+                const clean = normalizeBadgeToEightDigits(val);
+                processTeamBadgeAllocation(val, clean);
             } else {
-                await startCameraScanner();
+                triggerImmediateScan(val);
             }
         }
 
-        async function startCameraScanner() {
-            const box = document.getElementById('cameraBox');
-            const video = document.getElementById('cameraPreview');
-            const label = document.getElementById('btnCameraLabel');
-            const caption = document.getElementById('cameraStatusCaption');
+        async function toggleCameraScanner(mode = 'leitura') {
+            if (cameraRunning && cameraMode === mode) {
+                await stopCameraScanner();
+            } else {
+                if (cameraRunning) {
+                    await stopCameraScanner();
+                }
+                await startCameraScanner(mode);
+            }
+        }
 
-            box.classList.remove('hidden');
-            label.textContent = 'Parar Câmera';
+        async function startCameraScanner(mode = 'leitura') {
+            cameraMode = mode;
+            const isTeam = mode === 'equipe';
+
+            const box = document.getElementById(isTeam ? 'teamCameraBox' : 'cameraBox');
+            const video = document.getElementById(isTeam ? 'teamCameraPreview' : 'cameraPreview');
+            const label = document.getElementById(isTeam ? 'btnTeamCameraLabel' : 'btnCameraLabel');
+            const caption = document.getElementById(isTeam ? 'teamCameraCaption' : 'cameraStatusCaption');
+
+            if (box) box.classList.remove('hidden');
+            if (label) label.textContent = isTeam ? 'Parar' : 'Parar Câmera';
 
             try {
                 cameraStream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
                     audio: false
                 });
-                video.srcObject = cameraStream;
-                await video.play();
+                if (video) {
+                    video.srcObject = cameraStream;
+                    await video.play();
+                }
 
                 cameraTrack = cameraStream.getVideoTracks()[0] || null;
                 if (cameraTrack && cameraTrack.getCapabilities) {
                     const caps = cameraTrack.getCapabilities();
                     if (caps.torch) {
-                        document.getElementById('btnFlash').classList.remove('hidden');
+                        const flashBtn = document.getElementById(isTeam ? 'btnTeamFlash' : 'btnFlash');
+                        if (flashBtn) flashBtn.classList.remove('hidden');
                     }
                 }
 
                 cameraRunning = true;
                 const hasDetector = typeof window.BarcodeDetector !== 'undefined';
                 if (!hasDetector) {
-                    caption.textContent = 'Use "Foto do código" ou digite no campo';
+                    if (caption) caption.textContent = 'Use "Foto do código" ou digite no campo';
                     return;
                 }
 
@@ -3377,25 +3415,19 @@
                     detector = new window.BarcodeDetector();
                 }
 
-                caption.textContent = 'Câmera pronta — aproximar crachá';
+                if (caption) caption.textContent = 'Câmera pronta — aproximar crachá';
                 cameraDetectTimer = setInterval(async () => {
-                    if (!cameraRunning || !detector || video.readyState < 2) return;
+                    if (!cameraRunning || !detector || !video || video.readyState < 2) return;
                     try {
                         const codes = await detector.detect(video);
                         if (codes && codes.length > 0 && codes[0].rawValue) {
-                            const val = String(codes[0].rawValue).trim();
-                            const now = Date.now();
-                            if (val && (val !== lastCameraCode || (now - lastCameraAt) > 1600)) {
-                                lastCameraCode = val;
-                                lastCameraAt = now;
-                                triggerImmediateScan(val);
-                            }
+                            handleDetectedCameraValue(codes[0].rawValue);
                         }
                     } catch (_) {}
                 }, 180);
             } catch (err) {
                 console.error('Erro ao abrir câmera:', err);
-                showToast('Não foi possível acessar a câmera.', 'error');
+                showToast('Não foi possível acessar a câmera neste dispositivo/navegador.', 'error');
                 await stopCameraScanner();
             }
         }
@@ -3412,13 +3444,30 @@
             }
             cameraTrack = null;
 
-            const video = document.getElementById('cameraPreview');
-            if (video) video.srcObject = null;
+            ['cameraPreview', 'teamCameraPreview'].forEach((vidId) => {
+                const v = document.getElementById(vidId);
+                if (v) v.srcObject = null;
+            });
 
-            document.getElementById('cameraBox').classList.add('hidden');
-            document.getElementById('btnFlash').classList.add('hidden');
-            document.getElementById('btnCameraLabel').textContent = 'Bipar pela Câmera';
-            focusScannerField();
+            ['cameraBox', 'teamCameraBox'].forEach((boxId) => {
+                const b = document.getElementById(boxId);
+                if (b) b.classList.add('hidden');
+            });
+
+            ['btnFlash', 'btnTeamFlash'].forEach((flId) => {
+                const fl = document.getElementById(flId);
+                if (fl) fl.classList.add('hidden');
+            });
+
+            const mainBtnLabel = document.getElementById('btnCameraLabel');
+            if (mainBtnLabel) mainBtnLabel.textContent = 'Bipar pela Câmera';
+
+            const teamBtnLabel = document.getElementById('btnTeamCameraLabel');
+            if (teamBtnLabel) teamBtnLabel.textContent = 'Câmera';
+
+            if (cameraMode === 'leitura') {
+                focusScannerField();
+            }
         }
 
         async function toggleCameraFlash() {
@@ -3444,7 +3493,7 @@
                 const detector = new window.BarcodeDetector();
                 const codes = await detector.detect(bitmap);
                 if (codes && codes.length > 0 && codes[0].rawValue) {
-                    triggerImmediateScan(codes[0].rawValue);
+                    handleDetectedCameraValue(codes[0].rawValue);
                 } else {
                     showToast('Código não detectado na foto.', 'warning');
                 }
@@ -3512,6 +3561,10 @@
         }
 
         async function switchTab(tabName) {
+            if (cameraRunning) {
+                await stopCameraScanner();
+            }
+
             ['leitura', 'gestao', 'dashboard'].forEach((t) => {
                 const sec = document.getElementById(`screen-${t}`);
                 const nav = document.getElementById(`nav-${t}`);
@@ -3528,11 +3581,7 @@
 
             if (tabName === 'leitura') {
                 focusScannerField();
-            } else if (cameraRunning) {
-                await stopCameraScanner();
-            }
-
-            if (tabName === 'dashboard') {
+            } else if (tabName === 'dashboard') {
                 populateDashboardFilterOptions();
                 renderDashboard();
             } else if (tabName === 'gestao') {
