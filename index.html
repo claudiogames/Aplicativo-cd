@@ -747,7 +747,7 @@
                             Montagem Visual de Equipes por Portão / Posto
                         </h2>
                         <p class="text-xs mt-0.5" style="color: var(--text-secondary);">
-                            Selecione o portão na barra horizontal ou nos cartões, aloque operadores e gere relatório operacional.
+                            Escolha o portão na barra ou seletor e bipe o crachá direto para montar a equipe na hora.
                         </p>
                     </div>
 
@@ -787,7 +787,7 @@
                                 Seleção de Portões
                             </span>
                             <span class="hidden sm:inline text-[11px]" style="color: var(--text-muted);">
-                                • Clique no bloco para escolher o portão ativo
+                                • Clique no bloco para escolher o portão alvo da bipagem
                             </span>
                         </div>
                         <div class="flex items-center gap-3 text-[11px] font-semibold">
@@ -801,6 +801,51 @@
                     </div>
 
                     <div id="simGateSelectorBar" class="flex items-stretch gap-2 overflow-x-auto pb-1"></div>
+                </div>
+
+                <!-- BIPAGEM RÁPIDA DIRETA NO PORTÃO SELECIONADO -->
+                <div class="rounded-2xl p-3.5 sm:p-4 border-2 space-y-2.5 min-w-0" style="background-color: var(--bg-subtle); border-color: var(--accent);">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
+                            <span class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--accent);">
+                                Bipagem Direta na Equipe
+                            </span>
+                            <span id="simActiveGatePill" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-extrabold btn-primary">
+                                Portão 07
+                            </span>
+                        </div>
+                        <span id="simLastScanFeedback" class="text-[11px] font-mono font-semibold truncate" style="color: var(--text-secondary);">
+                            Pronto para bipar crachá
+                        </span>
+                    </div>
+
+                    <form onsubmit="handleTeamScanSubmit(event)" class="flex flex-col sm:flex-row gap-2">
+                        <div class="relative flex-1 min-w-0">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i data-lucide="scan-barcode" class="w-4 h-4" style="color: var(--accent);"></i>
+                            </span>
+                            <input
+                                type="text"
+                                id="simBadgeScanInput"
+                                autocomplete="off"
+                                autocorrect="off"
+                                autocapitalize="off"
+                                spellcheck="false"
+                                oninput="handleTeamBadgeInput(this.value)"
+                                onkeydown="handleTeamBadgeKeyDown(event)"
+                                placeholder="Bipe ou digite o crachá para alocar direto no portão selecionado..."
+                                class="clean-input w-full pl-10 pr-3 py-2.5 rounded-xl font-mono text-sm font-bold"
+                            >
+                        </div>
+                        <button
+                            type="submit"
+                            class="btn-primary px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
+                        >
+                            <i data-lucide="user-check" class="w-4 h-4"></i>
+                            Bipar / Alocar
+                        </button>
+                    </form>
                 </div>
 
                 <!-- CONTROLES DE SIMULAÇÃO (POSTO ATIVO, HABILIDADE DE REFERÊNCIA E FILTRO) -->
@@ -1370,6 +1415,9 @@
         let simAssignments = {}; // { [stationId]: [matricula1, matricula2, ...] }
         let activeSimStationId = 'portao-7';
         let lastGeneratedReportText = '';
+        let teamScanTimer = null;
+        let lastTeamScanCode = '';
+        let lastTeamScanAt = 0;
 
         // Controle de busca automática imediata
         let autoLookupTimer = null;
@@ -1401,7 +1449,6 @@
             renderTeamSimulator();
             focusScannerField();
 
-            // Mantém foco automático no campo de leitura para leitores USB/Bluetooth
             document.addEventListener('click', (e) => {
                 if (!autoFocusEnabled) return;
                 const readingTab = document.getElementById('screen-leitura');
@@ -2254,7 +2301,7 @@
         }
 
         /* =====================================================================
-           SIMULADOR DE DINÂMICA / MONTAGEM VISUAL DE EQUIPES + RELATÓRIO
+           SIMULADOR DE DINÂMICA / MONTAGEM VISUAL DE EQUIPES + BIPAGEM DIRETA
            ===================================================================== */
         function extractGateBadgeLabel(stationName) {
             const text = String(stationName || '').trim();
@@ -2263,11 +2310,131 @@
             return text.slice(0, 4).toUpperCase() || 'PT';
         }
 
-        function setActiveSimStation(stationId) {
+        function setActiveSimStation(stationId, focusScan = false) {
             if (simStations.some((s) => s.id === stationId)) {
                 activeSimStationId = stationId;
                 renderTeamSimulator();
+                if (focusScan) {
+                    const el = document.getElementById('simBadgeScanInput');
+                    if (el) el.focus();
+                }
             }
+        }
+
+        function handleTeamBadgeInput(rawVal) {
+            clearTimeout(teamScanTimer);
+            const trimmed = String(rawVal || '').trim();
+            if (!trimmed) return;
+
+            const clean = normalizeBadgeToEightDigits(trimmed);
+            if (clean.length >= 8) {
+                processTeamBadgeAllocation(trimmed, clean);
+                const inputEl = document.getElementById('simBadgeScanInput');
+                if (inputEl) inputEl.value = '';
+                return;
+            }
+
+            teamScanTimer = setTimeout(() => {
+                const inputEl = document.getElementById('simBadgeScanInput');
+                const current = String(inputEl?.value || '').trim();
+                const currentClean = normalizeBadgeToEightDigits(current);
+                if (current && currentClean) {
+                    processTeamBadgeAllocation(current, currentClean);
+                    if (inputEl) inputEl.value = '';
+                }
+            }, 140);
+        }
+
+        function handleTeamBadgeKeyDown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                clearTimeout(teamScanTimer);
+                const inputEl = document.getElementById('simBadgeScanInput');
+                const raw = String(inputEl?.value || '').trim();
+                if (raw) {
+                    const clean = normalizeBadgeToEightDigits(raw);
+                    processTeamBadgeAllocation(raw, clean);
+                    inputEl.value = '';
+                }
+            }
+        }
+
+        function handleTeamScanSubmit(event) {
+            event.preventDefault();
+            clearTimeout(teamScanTimer);
+            const inputEl = document.getElementById('simBadgeScanInput');
+            const raw = String(inputEl?.value || '').trim();
+            if (raw) {
+                const clean = normalizeBadgeToEightDigits(raw);
+                processTeamBadgeAllocation(raw, clean);
+                inputEl.value = '';
+            }
+            if (inputEl) inputEl.focus();
+        }
+
+        function processTeamBadgeAllocation(rawCode, cleanMatricula) {
+            const feedbackEl = document.getElementById('simLastScanFeedback');
+            const station = simStations.find((s) => s.id === activeSimStationId) || simStations[0];
+            if (!station) {
+                showToast('Selecione ou crie um portão primeiro.', 'warning');
+                return;
+            }
+
+            const targetId = station.id;
+            const normCode = cleanMatricula || normalizeBadgeToEightDigits(rawCode);
+            if (!normCode) return;
+
+            const now = Date.now();
+            const dedupKey = `${targetId}:${normCode}`;
+            if (dedupKey === lastTeamScanCode && (now - lastTeamScanAt) < 850) {
+                return;
+            }
+            lastTeamScanCode = dedupKey;
+            lastTeamScanAt = now;
+
+            const foundOp = operators.find(
+                (op) => normalizeBadgeToEightDigits(op.matricula) === normCode || String(op.matricula).trim() === normCode
+            );
+
+            if (!foundOp) {
+                if (feedbackEl) {
+                    feedbackEl.textContent = `Matrícula ${normCode} não encontrada`;
+                    feedbackEl.className = 'text-[11px] font-mono font-bold text-amber-500 truncate';
+                }
+                showToast(`Crachá ${normCode} não encontrado na base.`, 'warning');
+                playBeepTone('miss');
+                vibratePulse([90, 40, 90]);
+                return;
+            }
+
+            const alreadyInTarget = (simAssignments[targetId] || []).includes(foundOp.matricula);
+            const previousStation = simStations.find(
+                (s) => s.id !== targetId && (simAssignments[s.id] || []).includes(foundOp.matricula)
+            );
+
+            if (alreadyInTarget) {
+                if (feedbackEl) {
+                    feedbackEl.textContent = `${foundOp.nome} já está em ${station.name}`;
+                    feedbackEl.className = 'text-[11px] font-mono font-bold text-amber-500 truncate';
+                }
+                showToast(`${foundOp.nome} já está alocado em ${station.name}.`, 'info');
+                playBeepTone('miss');
+                return;
+            }
+
+            assignOperatorToStation(foundOp.matricula, targetId);
+
+            const msg = previousStation
+                ? `${foundOp.nome} movido de ${previousStation.name} → ${station.name}`
+                : `${foundOp.nome} (${foundOp.matricula}) → ${station.name}`;
+
+            if (feedbackEl) {
+                feedbackEl.textContent = msg;
+                feedbackEl.className = 'text-[11px] font-mono font-bold text-emerald-600 truncate';
+            }
+            showToast(msg, 'success');
+            playBeepTone('ok');
+            vibratePulse([50]);
         }
 
         function addSimulatorStation() {
@@ -2369,6 +2536,12 @@
                 activeSimStationId = simStations[0]?.id || '';
             }
 
+            const activeStation = simStations.find((s) => s.id === activeSimStationId);
+            const activePill = document.getElementById('simActiveGatePill');
+            if (activePill && activeStation) {
+                activePill.textContent = activeStation.name;
+            }
+
             const prevSkill = skillSelect.value;
             const allSkills = Array.from(new Set([...skillCatalog, ...operators.flatMap((o) => Object.keys(o.habilidades || {}))]));
 
@@ -2410,7 +2583,7 @@
                 return `
                     <button
                         type="button"
-                        onclick="setActiveSimStation('${escapeJS(st.id)}')"
+                        onclick="setActiveSimStation('${escapeJS(st.id)}', true)"
                         class="min-w-[116px] sm:min-w-[132px] px-3 py-2.5 rounded-xl text-left transition cursor-pointer flex-shrink-0 flex flex-col justify-between gap-1.5"
                         style="${blockStyle}"
                     >
@@ -2455,7 +2628,7 @@
                 }).length;
 
                 const membersHtml = mats.length === 0
-                    ? `<p class="text-xs py-4 text-center rounded-xl border border-dashed" style="color: var(--text-muted); border-color: var(--border-line);">Nenhum operador alocado neste posto.</p>`
+                    ? `<p class="text-xs py-4 text-center rounded-xl border border-dashed" style="color: var(--text-muted); border-color: var(--border-line);">Bipe um crachá ou clique em Alocar.</p>`
                     : mats.map((m) => {
                         const op = opMap.get(m);
                         const genLvl = parseInt(op.nivelGeral, 10) || 0;
@@ -2498,7 +2671,7 @@
                         <div class="flex items-start justify-between gap-2 pb-2 border-b" style="border-color: var(--border-line);">
                             <button
                                 type="button"
-                                onclick="setActiveSimStation('${escapeJS(st.id)}')"
+                                onclick="setActiveSimStation('${escapeJS(st.id)}', true)"
                                 class="text-left min-w-0 flex-1 cursor-pointer"
                             >
                                 <div class="flex items-center gap-1.5">
