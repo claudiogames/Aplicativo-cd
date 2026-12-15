@@ -833,6 +833,15 @@
                                 <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
                                 Limpar
                             </button>
+                            <button
+                                type="button"
+                                onclick="exportDimensionReportXLSX()"
+                                title="Baixar relatório de dimensionamento e equipes (.XLSX)"
+                                class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer transition"
+                            >
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                                <span>Baixar Relatório</span>
+                            </button>
                         </div>
                     </div>
 
@@ -3307,6 +3316,116 @@
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Operadores');
             XLSX.writeFile(wb, `operadores_grendene_${todayStamp()}.xlsx`);
+        }
+
+        function exportDimensionReportXLSX() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Biblioteca de planilhas indisponível.', 'error');
+                return;
+            }
+
+            const opMap = new Map(operators.map((o) => [o.matricula, o]));
+            const sectorOrder = ['sorter', 'pp', 'carregamento'];
+
+            // Aba 1: Resumo por Frente e Operação / Posto / Portão
+            const summaryRows = [];
+            // Aba 2: Detalhamento de Equipes Alocadas
+            const teamRows = [];
+
+            sectorOrder.forEach((secKey) => {
+                const secObj = dimSectors[secKey];
+                if (!secObj) return;
+                const stations = secObj.stations || [];
+
+                stations.forEach((st) => {
+                    const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
+                    const meta = parseInt(st.meta, 10) || 0;
+                    const diff = mats.length - meta;
+                    const statusLabel = mats.length === 0
+                        ? (meta === 0 ? 'Zerado (Meta 0)' : 'Sem equipe')
+                        : (diff === 0 ? 'No padrão' : (diff > 0 ? `Acima (+${diff})` : `Déficit (${diff})`));
+
+                    summaryRows.push({
+                        Frente: secObj.label,
+                        Operacao_Posto_Portao: st.name,
+                        Meta: meta,
+                        Alocados: mats.length,
+                        Saldo: diff,
+                        Status: statusLabel,
+                        Operadores_Alocados: mats
+                            .map((m) => {
+                                const op = opMap.get(m);
+                                return op ? `${op.nome} (${op.matricula})` : m;
+                            })
+                            .join(' | ')
+                    });
+
+                    mats.forEach((m) => {
+                        const op = opMap.get(m);
+                        if (!op) return;
+                        const skStr = Object.entries(op.habilidades || {})
+                            .filter(([, v]) => (parseInt(v, 10) || 0) > 0)
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(' | ');
+
+                        teamRows.push({
+                            Frente: secObj.label,
+                            Operacao_Posto_Portao: st.name,
+                            Meta_Operacao: meta,
+                            Alocados_Operacao: mats.length,
+                            Matricula: op.matricula,
+                            Nome: op.nome,
+                            Funcao: op.funcao || '',
+                            Lotacao: op.lotacao || '',
+                            Nivel_Geral: op.nivelGeral ?? 0,
+                            Habilidades: skStr
+                        });
+                    });
+                });
+            });
+
+            // Aba 3: Status de Máquinas e Ausências (Porta Pallet)
+            const ppStatusRows = [
+                {
+                    Frente: 'Porta Pallet',
+                    Indicador: 'Máquinas Paradas',
+                    Quantidade: ppExtras.machinesStopped || 0,
+                    Detalhes: ''
+                },
+                {
+                    Frente: 'Porta Pallet',
+                    Indicador: 'Máquinas em Manutenção',
+                    Quantidade: ppExtras.machinesMaint || 0,
+                    Detalhes: ''
+                },
+                {
+                    Frente: 'Porta Pallet',
+                    Indicador: 'Máquinas Emprestadas',
+                    Quantidade: ppExtras.machinesLoaned || 0,
+                    Detalhes: ''
+                }
+            ];
+
+            (ppExtras.absences || []).forEach((abs) => {
+                ppStatusRows.push({
+                    Frente: 'Porta Pallet',
+                    Indicador: 'Ausência Registrada',
+                    Quantidade: 1,
+                    Detalhes: `${abs.name || '—'} — ${abs.reason || 'sem motivo'}`
+                });
+            });
+
+            const wb = XLSX.utils.book_new();
+            const wsResumo = XLSX.utils.json_to_sheet(summaryRows);
+            const wsEquipes = XLSX.utils.json_to_sheet(teamRows);
+            const wsPpStatus = XLSX.utils.json_to_sheet(ppStatusRows);
+
+            XLSX.utils.book_append_sheet(wb, wsResumo, 'Dimensionamento');
+            XLSX.utils.book_append_sheet(wb, wsEquipes, 'Equipes Alocadas');
+            XLSX.utils.book_append_sheet(wb, wsPpStatus, 'Maquinas e Ausencias PP');
+
+            XLSX.writeFile(wb, `dimensionamento_equipes_grendene_${todayStamp()}.xlsx`);
+            showToast('Relatório de dimensionamento e equipes baixado (.XLSX).', 'success');
         }
 
         /* =====================================================================
