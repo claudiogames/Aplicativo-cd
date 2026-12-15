@@ -522,7 +522,7 @@
         </section>
 
         <!-- =============================================================== -->
-        <!-- TELA 2: GESTÃO (NÍVEL, HABILIDADES E OPERADORES)                -->
+        <!-- TELA 2: GESTÃO (NÍVEL, HABILIDADES, OPERADORES E SIMULADOR)     -->
         <!-- =============================================================== -->
         <section id="screen-gestao" class="hidden space-y-6 min-w-0">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
@@ -730,6 +730,180 @@
                             </button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            <!-- =============================================================== -->
+            <!-- SIMULADOR DE DINÂMICA / MONTAGEM VISUAL DE EQUIPES + RELATÓRIO  -->
+            <!-- =============================================================== -->
+            <div id="teamSimulatorPanel" class="surface rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5 min-w-0">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--border-line);">
+                    <div class="min-w-0">
+                        <span class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--accent);">
+                            <i data-lucide="git-branch" class="w-4 h-4"></i>
+                            Teste & Simulador de Dinâmica
+                        </span>
+                        <h2 class="text-lg sm:text-xl font-bold mt-0.5">
+                            Montagem Visual de Equipes por Portão / Posto
+                        </h2>
+                        <p class="text-xs mt-0.5" style="color: var(--text-secondary);">
+                            Selecione o portão na barra horizontal ou nos cartões, aloque operadores e gere relatório operacional.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                        <button
+                            type="button"
+                            onclick="addSimulatorStation()"
+                            class="px-3 py-2 rounded-xl text-xs font-semibold btn-primary flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            Novo Portão / Posto
+                        </button>
+                        <button
+                            type="button"
+                            onclick="resetSimulatorStations()"
+                            class="px-3 py-2 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            Padrão (7, 8, 8B, 10)
+                        </button>
+                        <button
+                            type="button"
+                            onclick="clearAllSimulatorAssignments()"
+                            class="px-3 py-2 rounded-xl text-xs font-semibold bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                            Limpar Equipes
+                        </button>
+                    </div>
+                </div>
+
+                <!-- BARRA HORIZONTAL DE SELEÇÃO DE PORTÕES (ESTILO VISUALIZAÇÃO DO CD) -->
+                <div class="surface-subtle rounded-2xl p-3.5 sm:p-4 space-y-3 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xs font-extrabold tracking-tight" style="color: var(--accent);">
+                                Seleção de Portões
+                            </span>
+                            <span class="hidden sm:inline text-[11px]" style="color: var(--text-muted);">
+                                • Clique no bloco para escolher o portão ativo
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-3 text-[11px] font-semibold">
+                            <span class="inline-flex items-center gap-1.5" style="color: var(--text-secondary);">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span> Com equipe
+                            </span>
+                            <span class="inline-flex items-center gap-1.5" style="color: var(--text-secondary);">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block"></span> Selecionado
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="simGateSelectorBar" class="flex items-stretch gap-2 overflow-x-auto pb-1"></div>
+                </div>
+
+                <!-- CONTROLES DE SIMULAÇÃO (POSTO ATIVO, HABILIDADE DE REFERÊNCIA E FILTRO) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 surface-subtle p-3.5 rounded-2xl">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">
+                            Posto / Portão Ativo para Alocar
+                        </label>
+                        <select id="simTargetStationSelect" onchange="setActiveSimStation(this.value)" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">
+                            Habilidade de Referência do Posto
+                        </label>
+                        <select id="simReferenceSkillSelect" onchange="renderTeamSimulator()" class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-muted);">
+                            Filtro Rápido de Candidatos
+                        </label>
+                        <input
+                            type="text"
+                            id="simCandidateSearch"
+                            oninput="renderTeamSimulator()"
+                            placeholder="Filtrar por nome, matrícula ou função..."
+                            class="clean-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm"
+                        >
+                    </div>
+                </div>
+
+                <!-- GRADE VISUAL: CARTÕES DE PORTÕES (7 cols) + DISPONÍVEIS (5 cols) -->
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
+                    <!-- COLUNA ESQUERDA: PORTÕES / POSTOS MONTADOS -->
+                    <div class="xl:col-span-7 space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">
+                                Equipes / Portões em Simulação
+                            </span>
+                            <span id="simSummaryBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full surface-subtle" style="color: var(--accent);">
+                                0 alocados
+                            </span>
+                        </div>
+                        <div id="simStationsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+                    </div>
+
+                    <!-- COLUNA DIREITA: BANCO DE OPERADORES DISPONÍVEIS -->
+                    <div class="xl:col-span-5 space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">
+                                Operadores Disponíveis
+                            </span>
+                            <span id="simAvailableCount" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full surface-subtle">
+                                0
+                            </span>
+                        </div>
+                        <div id="simAvailableList" class="surface-subtle rounded-2xl p-3 space-y-2 max-h-[460px] overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- RELATÓRIO DA SIMULAÇÃO -->
+                <div class="pt-4 border-t space-y-3 min-w-0" style="border-color: var(--border-line);">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+                                <i data-lucide="file-text" class="w-4 h-4" style="color: var(--accent);"></i>
+                                Relatório da Dinâmica / Escala Simulada
+                            </h3>
+                            <p class="text-[11px]" style="color: var(--text-muted);">
+                                Resumo pronto para conferência, cópia rápida ou exportação.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                onclick="copyTeamReportText()"
+                                class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <i data-lucide="copy" class="w-3.5 h-3.5 text-blue-500"></i>
+                                Copiar Relatório
+                            </button>
+                            <button
+                                type="button"
+                                onclick="downloadTeamReportTXT()"
+                                class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <i data-lucide="file-down" class="w-3.5 h-3.5 text-emerald-500"></i>
+                                Baixar .TXT
+                            </button>
+                            <button
+                                type="button"
+                                onclick="exportTeamReportXLSX()"
+                                class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-primary hover:opacity-95 flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <i data-lucide="sheet" class="w-3.5 h-3.5"></i>
+                                Exportar .XLSX
+                            </button>
+                        </div>
+                    </div>
+
+                    <pre
+                        id="simReportOutput"
+                        class="surface-subtle rounded-2xl p-4 font-mono text-xs overflow-x-auto whitespace-pre leading-relaxed max-h-[300px] overflow-y-auto"
+                    ></pre>
                 </div>
             </div>
         </section>
@@ -1056,6 +1230,13 @@
             'Tratativa de exceções'
         ];
 
+        const DEFAULT_SIM_STATIONS = [
+            { id: 'portao-7', name: 'Portão 07', meta: 4 },
+            { id: 'portao-8', name: 'Portão 08', meta: 4 },
+            { id: 'portao-8b', name: 'Portão 08 / Sorter', meta: 4 },
+            { id: 'portao-10', name: 'Portão 10', meta: 4 }
+        ];
+
         const LEVEL_DESCRIPTIONS = {
             0: '0 — Sem atuação: ainda não executou ou não está habilitado na atividade.',
             1: '1 — Iniciante: conhece o básico e precisa de acompanhamento contínuo.',
@@ -1169,7 +1350,9 @@
             PREFIX: 'grendene_prefix_cfg_v4',
             OPERATORS: 'grendene_operators_v2',
             SKILLS_CATALOG: 'grendene_skills_catalog_v2',
-            SOUND: 'grendene_sound_v3'
+            SOUND: 'grendene_sound_v3',
+            SIM_STATIONS: 'grendene_sim_stations_v1',
+            SIM_ASSIGNMENTS: 'grendene_sim_assignments_v1'
         };
 
         let remoteCfg = { ...REMOTE_DEFAULTS };
@@ -1181,6 +1364,12 @@
         let selectedTop10Category = '__geral__';
         let autoFocusEnabled = true;
         let soundEnabled = true;
+
+        // Estado do Simulador de Equipes
+        let simStations = DEFAULT_SIM_STATIONS.map((s) => ({ ...s }));
+        let simAssignments = {}; // { [stationId]: [matricula1, matricula2, ...] }
+        let activeSimStationId = 'portao-7';
+        let lastGeneratedReportText = '';
 
         // Controle de busca automática imediata
         let autoLookupTimer = null;
@@ -1209,6 +1398,7 @@
             renderDashboard();
             prepareNewOperatorForm();
             renderManagementList();
+            renderTeamSimulator();
             focusScannerField();
 
             // Mantém foco automático no campo de leitura para leitores USB/Bluetooth
@@ -1284,6 +1474,30 @@
 
                 const rawSound = localStorage.getItem(STORAGE_KEYS.SOUND);
                 if (rawSound !== null) soundEnabled = JSON.parse(rawSound);
+
+                const rawStations = localStorage.getItem(STORAGE_KEYS.SIM_STATIONS);
+                if (rawStations) {
+                    const parsedSt = JSON.parse(rawStations);
+                    if (Array.isArray(parsedSt) && parsedSt.length > 0) {
+                        simStations = parsedSt.map((s) => ({
+                            id: String(s.id || '').trim() || `posto-${Math.random().toString(36).slice(2, 7)}`,
+                            name: String(s.name || 'Posto').trim(),
+                            meta: Math.max(1, Math.min(20, parseInt(s.meta, 10) || 4))
+                        }));
+                    }
+                }
+
+                const rawAssign = localStorage.getItem(STORAGE_KEYS.SIM_ASSIGNMENTS);
+                if (rawAssign) {
+                    const parsedAs = JSON.parse(rawAssign);
+                    if (parsedAs && typeof parsedAs === 'object') {
+                        simAssignments = parsedAs;
+                    }
+                }
+
+                if (!simStations.some((s) => s.id === activeSimStationId)) {
+                    activeSimStationId = simStations[0]?.id || '';
+                }
             } catch (err) {
                 console.warn('Erro ao carregar dados locais:', err);
                 operators = SEED_OPERATORS.map(normalizeOperatorRecord).filter(Boolean);
@@ -1297,6 +1511,12 @@
             document.getElementById('navOperadoresCount').textContent = operators.length;
             populateDashboardFilterOptions();
             renderDashboard();
+            renderTeamSimulator();
+        }
+
+        function saveSimulatorState() {
+            localStorage.setItem(STORAGE_KEYS.SIM_STATIONS, JSON.stringify(simStations));
+            localStorage.setItem(STORAGE_KEYS.SIM_ASSIGNMENTS, JSON.stringify(simAssignments));
         }
 
         function initCloudClient() {
@@ -1339,7 +1559,6 @@
             let value = String(rawInput).trim().toUpperCase();
             if (!value) return '';
 
-            // 1. Remove prefixos explícitos configurados no início (ex.: GR, CR)
             if (prefixCfg.customPrefixes && prefixCfg.customPrefixes.trim()) {
                 const prefixes = prefixCfg.customPrefixes
                     .split(',')
@@ -1355,14 +1574,12 @@
                 }
             }
 
-            // 2. Remove letras e caracteres não numéricos
             if (prefixCfg.removeLetters) {
                 value = value.replace(/[^0-9]/g, '');
             } else {
                 value = value.replace(/\s+/g, '');
             }
 
-            // 3. Remove "1" residual no final quando o código excede 8 dígitos (ex.: 139322901 -> 13932290)
             if (prefixCfg.stripTrailingOne && /^[0-9]+$/.test(value)) {
                 if (value.length === 9 && value.endsWith('1')) {
                     value = value.slice(0, 8);
@@ -1374,7 +1591,6 @@
                 }
             }
 
-            // 4. Padroniza para 8 dígitos numéricos
             if (prefixCfg.normalizeEightDigits && /^[0-9]+$/.test(value)) {
                 if (value.length > 8) {
                     value = value.slice(-8);
@@ -1664,7 +1880,6 @@
             document.getElementById('readRawValue').textContent = trimmed;
             document.getElementById('readCleanValue').textContent = clean || '—';
 
-            // Busca imediatamente quando atingir 8+ dígitos numéricos ou após breve pausa de digitação
             if (clean.length >= 8) {
                 executeAutomaticLookup(trimmed, clean);
                 const inputEl = document.getElementById('scannerInput');
@@ -2028,10 +2243,462 @@
             const mat = document.getElementById('mgmtOriginalMatricula').value.trim();
             if (!mat) return;
             operators = operators.filter((op) => op.matricula !== mat);
+            Object.keys(simAssignments).forEach((stId) => {
+                simAssignments[stId] = (simAssignments[stId] || []).filter((m) => m !== mat);
+            });
+            saveSimulatorState();
             saveOperatorsLocal();
             await deleteOperatorRemote(mat);
             prepareNewOperatorForm();
             showToast(`Operador ${mat} excluído.`, 'info');
+        }
+
+        /* =====================================================================
+           SIMULADOR DE DINÂMICA / MONTAGEM VISUAL DE EQUIPES + RELATÓRIO
+           ===================================================================== */
+        function extractGateBadgeLabel(stationName) {
+            const text = String(stationName || '').trim();
+            const match = text.match(/(\d+\s*[A-Za-z]?)/);
+            if (match) return match[1].toUpperCase().replace(/\s+/g, '');
+            return text.slice(0, 4).toUpperCase() || 'PT';
+        }
+
+        function setActiveSimStation(stationId) {
+            if (simStations.some((s) => s.id === stationId)) {
+                activeSimStationId = stationId;
+                renderTeamSimulator();
+            }
+        }
+
+        function addSimulatorStation() {
+            const nextNum = simStations.length + 1;
+            const customName = prompt('Nome do Portão ou Posto (ex.: Portão 12 ou Conferência):', `Portão ${String(nextNum * 2).padStart(2, '0')}`);
+            if (customName === null) return;
+            const cleanName = String(customName).trim() || `Posto ${nextNum}`;
+            const id = `posto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            simStations.push({ id, name: cleanName, meta: 4 });
+            simAssignments[id] = [];
+            activeSimStationId = id;
+            saveSimulatorState();
+            renderTeamSimulator();
+            showToast(`"${cleanName}" adicionado ao simulador.`, 'success');
+        }
+
+        function renameSimulatorStation(stationId) {
+            const st = simStations.find((s) => s.id === stationId);
+            if (!st) return;
+            const nextName = prompt('Novo nome do Portão / Posto:', st.name);
+            if (nextName === null) return;
+            const trimmed = String(nextName).trim();
+            if (!trimmed) return;
+            st.name = trimmed;
+            saveSimulatorState();
+            renderTeamSimulator();
+        }
+
+        function changeSimulatorStationMeta(stationId, delta) {
+            const st = simStations.find((s) => s.id === stationId);
+            if (!st) return;
+            st.meta = Math.max(1, Math.min(20, (parseInt(st.meta, 10) || 4) + delta));
+            saveSimulatorState();
+            renderTeamSimulator();
+        }
+
+        function removeSimulatorStation(stationId) {
+            if (simStations.length <= 1) {
+                showToast('Mantenha ao menos 1 posto/portão na simulação.', 'warning');
+                return;
+            }
+            simStations = simStations.filter((s) => s.id !== stationId);
+            delete simAssignments[stationId];
+            if (activeSimStationId === stationId) {
+                activeSimStationId = simStations[0].id;
+            }
+            saveSimulatorState();
+            renderTeamSimulator();
+            showToast('Posto removido da simulação.', 'info');
+        }
+
+        function assignOperatorToStation(matricula, stationId = activeSimStationId) {
+            if (!stationId || !simStations.some((s) => s.id === stationId)) {
+                showToast('Selecione ou crie um portão/posto primeiro.', 'warning');
+                return;
+            }
+            Object.keys(simAssignments).forEach((stId) => {
+                simAssignments[stId] = (simAssignments[stId] || []).filter((m) => m !== matricula);
+            });
+            if (!Array.isArray(simAssignments[stationId])) {
+                simAssignments[stationId] = [];
+            }
+            simAssignments[stationId].push(matricula);
+            saveSimulatorState();
+            renderTeamSimulator();
+        }
+
+        function unassignOperatorFromStation(stationId, matricula) {
+            if (!simAssignments[stationId]) return;
+            simAssignments[stationId] = simAssignments[stationId].filter((m) => m !== matricula);
+            saveSimulatorState();
+            renderTeamSimulator();
+        }
+
+        function clearAllSimulatorAssignments() {
+            simAssignments = {};
+            saveSimulatorState();
+            renderTeamSimulator();
+            showToast('Equipes simuladas limpas.', 'info');
+        }
+
+        function resetSimulatorStations() {
+            simStations = DEFAULT_SIM_STATIONS.map((s) => ({ ...s }));
+            activeSimStationId = simStations[0].id;
+            saveSimulatorState();
+            renderTeamSimulator();
+            showToast('Portões padrão restaurados (7, 8, 8B, 10).', 'info');
+        }
+
+        function renderTeamSimulator() {
+            const gateBarEl = document.getElementById('simGateSelectorBar');
+            const stationSelect = document.getElementById('simTargetStationSelect');
+            const skillSelect = document.getElementById('simReferenceSkillSelect');
+            const stationsGrid = document.getElementById('simStationsGrid');
+            const availList = document.getElementById('simAvailableList');
+            if (!gateBarEl || !stationSelect || !skillSelect || !stationsGrid || !availList) return;
+
+            if (!simStations.some((s) => s.id === activeSimStationId)) {
+                activeSimStationId = simStations[0]?.id || '';
+            }
+
+            const prevSkill = skillSelect.value;
+            const allSkills = Array.from(new Set([...skillCatalog, ...operators.flatMap((o) => Object.keys(o.habilidades || {}))]));
+
+            stationSelect.innerHTML = simStations
+                .map((st) => `<option value="${escapeHTML(st.id)}">${escapeHTML(st.name)} (${(simAssignments[st.id] || []).length}/${st.meta})</option>`)
+                .join('');
+            stationSelect.value = activeSimStationId;
+
+            skillSelect.innerHTML =
+                `<option value="">Nível Geral do Operador</option>` +
+                allSkills.map((sk) => `<option value="${escapeHTML(sk)}">${escapeHTML(sk)}</option>`).join('');
+            if (prevSkill && Array.from(skillSelect.options).some((o) => o.value === prevSkill)) {
+                skillSelect.value = prevSkill;
+            }
+            const refSkill = skillSelect.value;
+
+            const opMap = new Map(operators.map((o) => [o.matricula, o]));
+            const assignedSet = new Set();
+            let totalAssigned = 0;
+
+            // Barra horizontal estilo Visualização do CD
+            gateBarEl.innerHTML = simStations.map((st) => {
+                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
+                const isSelected = st.id === activeSimStationId;
+                const hasTeam = mats.length > 0;
+                const badgeNum = extractGateBadgeLabel(st.name);
+
+                let blockStyle = 'background-color: #ffffff; color: var(--text-primary); border: 1px solid var(--border-line);';
+                let numBadgeStyle = 'background-color: var(--bg-subtle); color: var(--text-secondary);';
+                if (hasTeam) {
+                    blockStyle = 'background-color: rgba(16, 185, 129, 0.14); color: var(--text-primary); border: 1px solid rgba(16, 185, 129, 0.55);';
+                    numBadgeStyle = 'background-color: #059669; color: #ffffff;';
+                }
+                if (isSelected) {
+                    blockStyle = 'background-color: rgba(0, 74, 143, 0.12); color: var(--text-primary); border: 2px solid var(--accent);';
+                    numBadgeStyle = 'background-color: var(--accent); color: #ffffff;';
+                }
+
+                return `
+                    <button
+                        type="button"
+                        onclick="setActiveSimStation('${escapeJS(st.id)}')"
+                        class="min-w-[116px] sm:min-w-[132px] px-3 py-2.5 rounded-xl text-left transition cursor-pointer flex-shrink-0 flex flex-col justify-between gap-1.5"
+                        style="${blockStyle}"
+                    >
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="px-1.5 py-0.5 rounded-md font-mono text-[11px] font-extrabold ${numBadgeStyle}">
+                                ${escapeHTML(badgeNum)}
+                            </span>
+                            <span class="font-mono text-[11px] font-bold">
+                                ${mats.length}/${st.meta}
+                            </span>
+                        </div>
+                        <span class="text-xs font-bold truncate block">
+                            ${escapeHTML(st.name)}
+                        </span>
+                    </button>
+                `;
+            }).join('') + `
+                <button
+                    type="button"
+                    onclick="addSimulatorStation()"
+                    title="Adicionar novo portão na barra"
+                    class="min-w-[54px] px-3 py-2.5 rounded-xl border border-dashed flex flex-col items-center justify-center gap-1 hover:opacity-85 transition cursor-pointer flex-shrink-0"
+                    style="border-color: var(--border-line); color: var(--text-secondary);"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="text-[10px] font-bold">Portão</span>
+                </button>
+            `;
+
+            // Grade de cartões detalhados de cada portão/posto
+            stationsGrid.innerHTML = simStations.map((st) => {
+                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
+                simAssignments[st.id] = mats;
+                mats.forEach((m) => assignedSet.add(m));
+                totalAssigned += mats.length;
+
+                const isTarget = st.id === activeSimStationId;
+                const aptosCount = mats.filter((m) => {
+                    const op = opMap.get(m);
+                    const score = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : (parseInt(op.nivelGeral, 10) || 0);
+                    return score >= 3;
+                }).length;
+
+                const membersHtml = mats.length === 0
+                    ? `<p class="text-xs py-4 text-center rounded-xl border border-dashed" style="color: var(--text-muted); border-color: var(--border-line);">Nenhum operador alocado neste posto.</p>`
+                    : mats.map((m) => {
+                        const op = opMap.get(m);
+                        const genLvl = parseInt(op.nivelGeral, 10) || 0;
+                        const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : genLvl;
+                        const badgeCls = skLvl >= 3
+                            ? 'bg-emerald-500/15 text-emerald-600'
+                            : (skLvl >= 1 ? 'bg-amber-500/15 text-amber-600' : 'surface text-slate-600');
+                        return `
+                            <div class="surface p-2.5 rounded-xl flex items-center justify-between gap-2 min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-mono text-[11px] font-bold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
+                                        <span class="text-xs font-bold truncate">${escapeHTML(op.nome)}</span>
+                                    </div>
+                                    <p class="text-[11px] truncate" style="color: var(--text-secondary);">
+                                        ${escapeHTML(op.funcao || 'Sem função')} • Nv Geral ${genLvl}
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-1.5 flex-shrink-0">
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${badgeCls}" title="${refSkill ? escapeHTML(refSkill) : 'Nível Geral'}">
+                                        ${refSkill ? `${skLvl}/4` : `Nv ${genLvl}`}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onclick="unassignOperatorFromStation('${escapeJS(st.id)}', '${escapeJS(op.matricula)}')"
+                                        title="Remover do posto"
+                                        class="p-1 rounded-lg hover:bg-red-500/15 text-red-500 cursor-pointer"
+                                    >
+                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                return `
+                    <div
+                        class="surface-subtle rounded-2xl p-3.5 space-y-3 min-w-0 ${isTarget ? 'ring-2 ring-blue-600' : ''}"
+                    >
+                        <div class="flex items-start justify-between gap-2 pb-2 border-b" style="border-color: var(--border-line);">
+                            <button
+                                type="button"
+                                onclick="setActiveSimStation('${escapeJS(st.id)}')"
+                                class="text-left min-w-0 flex-1 cursor-pointer"
+                            >
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full ${isTarget ? 'bg-blue-600' : 'bg-slate-400'}"></span>
+                                    <h3 class="text-sm font-extrabold truncate">${escapeHTML(st.name)}</h3>
+                                </div>
+                                <p class="text-[11px] font-mono mt-0.5" style="color: var(--text-secondary);">
+                                    ${mats.length}/${st.meta} vaga(s) • ${aptosCount} apto(s)
+                                </p>
+                            </button>
+
+                            <div class="flex items-center gap-1 flex-shrink-0">
+                                <button type="button" onclick="changeSimulatorStationMeta('${escapeJS(st.id)}', -1)" title="Diminuir meta" class="w-6 h-6 rounded-lg surface text-xs font-bold cursor-pointer">-</button>
+                                <button type="button" onclick="changeSimulatorStationMeta('${escapeJS(st.id)}', 1)" title="Aumentar meta" class="w-6 h-6 rounded-lg surface text-xs font-bold cursor-pointer">+</button>
+                                <button type="button" onclick="renameSimulatorStation('${escapeJS(st.id)}')" title="Renomear" class="p-1 rounded-lg surface hover:opacity-85 cursor-pointer">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="removeSimulatorStation('${escapeJS(st.id)}')" title="Excluir posto" class="p-1 rounded-lg surface text-red-500 hover:bg-red-500/10 cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">${membersHtml}</div>
+                    </div>
+                `;
+            }).join('');
+
+            // Lista de disponíveis
+            const q = String(document.getElementById('simCandidateSearch')?.value || '').toLowerCase().trim();
+            const availableOps = operators
+                .filter((op) => !assignedSet.has(op.matricula))
+                .filter((op) => {
+                    if (!q) return true;
+                    return op.matricula.toLowerCase().includes(q)
+                        || op.nome.toLowerCase().includes(q)
+                        || (op.funcao && op.funcao.toLowerCase().includes(q))
+                        || (op.lotacao && op.lotacao.toLowerCase().includes(q));
+                })
+                .sort((a, b) => {
+                    const sa = refSkill ? (parseInt((a.habilidades || {})[refSkill], 10) || 0) : (parseInt(a.nivelGeral, 10) || 0);
+                    const sb = refSkill ? (parseInt((b.habilidades || {})[refSkill], 10) || 0) : (parseInt(b.nivelGeral, 10) || 0);
+                    if (sb !== sa) return sb - sa;
+                    return a.nome.localeCompare(b.nome);
+                });
+
+            document.getElementById('simSummaryBadge').textContent = `${totalAssigned} alocado(s) em ${simStations.length} posto(s)`;
+            document.getElementById('simAvailableCount').textContent = `${availableOps.length} disp.`;
+
+            if (availableOps.length === 0) {
+                availList.innerHTML = `<p class="text-xs text-center py-6" style="color: var(--text-muted);">Nenhum operador disponível com este filtro.</p>`;
+            } else {
+                availList.innerHTML = availableOps.slice(0, 80).map((op) => {
+                    const genLvl = parseInt(op.nivelGeral, 10) || 0;
+                    const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : genLvl;
+                    return `
+                        <div class="surface p-2.5 rounded-xl flex items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-mono text-[11px] font-bold" style="color: var(--accent);">${escapeHTML(op.matricula)}</span>
+                                    <span class="text-xs font-bold truncate">${escapeHTML(op.nome)}</span>
+                                </div>
+                                <p class="text-[11px] truncate" style="color: var(--text-secondary);">
+                                    ${escapeHTML(op.funcao || 'Sem função')} • ${refSkill ? `${escapeHTML(refSkill)}: ${skLvl}/4` : `Nível ${genLvl}`}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onclick="assignOperatorToStation('${escapeJS(op.matricula)}')"
+                                class="btn-primary px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 flex-shrink-0 cursor-pointer"
+                            >
+                                <i data-lucide="plus" class="w-3 h-3"></i>
+                                Alocar
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            buildAndRenderTeamReport(opMap, refSkill);
+            lucide.createIcons();
+        }
+
+        function buildAndRenderTeamReport(opMap, refSkill) {
+            const reportEl = document.getElementById('simReportOutput');
+            if (!reportEl) return;
+
+            const nowStr = new Date().toLocaleString('pt-BR');
+            const lines = [
+                '============================================================',
+                'GRENDENE — RELATÓRIO DE SIMULAÇÃO / MONTAGEM DE EQUIPES',
+                `Emitido em: ${nowStr}`,
+                `Critério avaliado: ${refSkill || 'Nível Geral do Operador'}`,
+                '============================================================',
+                ''
+            ];
+
+            let totalAllocated = 0;
+            let totalMeta = 0;
+
+            simStations.forEach((st) => {
+                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
+                totalAllocated += mats.length;
+                totalMeta += st.meta;
+
+                const statusGap = mats.length < st.meta
+                    ? `FALTA ${st.meta - mats.length} VAGA(S)`
+                    : (mats.length > st.meta ? `EXCEDENTE +${mats.length - st.meta}` : 'META ATINGIDA');
+
+                lines.push(`[${st.name.toUpperCase()}] — ${mats.length}/${st.meta} (${statusGap})`);
+
+                if (mats.length === 0) {
+                    lines.push('  • (Sem operadores alocados)');
+                } else {
+                    mats.forEach((m, idx) => {
+                        const op = opMap.get(m);
+                        const genLvl = parseInt(op.nivelGeral, 10) || 0;
+                        const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : genLvl;
+                        const scoreLabel = refSkill ? `${refSkill} ${skLvl}/4 | Nv Geral ${genLvl}` : `Nível Geral ${genLvl}`;
+                        lines.push(`  ${idx + 1}. ${op.matricula} — ${op.nome} (${scoreLabel})`);
+                    });
+                }
+                lines.push('');
+            });
+
+            lines.push('------------------------------------------------------------');
+            lines.push(`RESUMO GERAL: ${totalAllocated} operador(es) alocado(s) de ${totalMeta} vaga(s) planejada(s).`);
+            lines.push('============================================================');
+
+            lastGeneratedReportText = lines.join('\n');
+            reportEl.textContent = lastGeneratedReportText;
+        }
+
+        async function copyTeamReportText() {
+            if (!lastGeneratedReportText) return;
+            try {
+                await navigator.clipboard.writeText(lastGeneratedReportText);
+                showToast('Relatório copiado para a área de transferência.', 'success');
+            } catch (_) {
+                showToast('Não foi possível copiar automaticamente.', 'warning');
+            }
+        }
+
+        function downloadTeamReportTXT() {
+            if (!lastGeneratedReportText) return;
+            const blob = new Blob([lastGeneratedReportText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `simulador_equipes_${todayStamp()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Relatório .TXT baixado.', 'success');
+        }
+
+        function exportTeamReportXLSX() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Biblioteca de planilhas indisponível.', 'error');
+                return;
+            }
+            const opMap = new Map(operators.map((o) => [o.matricula, o]));
+            const refSkill = document.getElementById('simReferenceSkillSelect')?.value || '';
+            const rows = [];
+
+            simStations.forEach((st) => {
+                const mats = (simAssignments[st.id] || []).filter((m) => opMap.has(m));
+                if (mats.length === 0) {
+                    rows.push({
+                        Posto_Portao: st.name,
+                        Meta_Vagas: st.meta,
+                        Alocados_No_Posto: 0,
+                        Matricula: '',
+                        Nome: '(Sem operador alocado)',
+                        Funcao: '',
+                        Nivel_Geral: '',
+                        Nota_Habilidade_Ref: refSkill ? `0 (${refSkill})` : ''
+                    });
+                } else {
+                    mats.forEach((m) => {
+                        const op = opMap.get(m);
+                        const skLvl = refSkill ? (parseInt((op.habilidades || {})[refSkill], 10) || 0) : '';
+                        rows.push({
+                            Posto_Portao: st.name,
+                            Meta_Vagas: st.meta,
+                            Alocados_No_Posto: mats.length,
+                            Matricula: op.matricula,
+                            Nome: op.nome,
+                            Funcao: op.funcao || '',
+                            Nivel_Geral: op.nivelGeral || 0,
+                            Nota_Habilidade_Ref: refSkill ? `${skLvl}/4 (${refSkill})` : `Nv ${op.nivelGeral || 0}`
+                        });
+                    });
+                }
+            });
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Relatorio_Equipes');
+            XLSX.writeFile(wb, `relatorio_equipes_${todayStamp()}.xlsx`);
+            showToast('Relatório .XLSX exportado.', 'success');
         }
 
         /* =====================================================================
@@ -2173,13 +2840,11 @@
                 selectedTop10Category = '__geral__';
             }
 
-            // Preenche seletor completo de critérios
             selectEl.innerHTML =
                 `<option value="__geral__">Geral (Nível + Polivalência)</option>` +
                 allSkills.map((sk) => `<option value="${escapeHTML(sk)}">${escapeHTML(sk)}</option>`).join('');
             selectEl.value = selectedTop10Category;
 
-            // Atalhos rápidos (Geral, Sorter, Carregamento/Estufador, Empilhamento, etc.)
             const quickCategories = [
                 { key: '__geral__', label: 'Geral' },
                 { key: 'Sorter / Separação', label: 'Sorter' },
@@ -2189,7 +2854,6 @@
                 { key: 'Tratativa de exceções', label: 'Exceções' }
             ];
 
-            // Inclui habilidades extras criadas pelo usuário nos atalhos
             allSkills.forEach((sk) => {
                 if (!quickCategories.some((q) => q.key === sk)) {
                     quickCategories.push({ key: sk, label: sk });
@@ -2215,7 +2879,6 @@
                 })
                 .join('');
 
-            // Calcula pontuação e ordena Top 10
             const isGeneral = selectedTop10Category === '__geral__';
             const categoryLabel = isGeneral
                 ? 'Geral (Nível + Polivalência)'
@@ -2344,10 +3007,8 @@
             document.getElementById('kpiTrainingCount').textContent = training;
             document.getElementById('dashFilteredCount').textContent = total;
 
-            // Renderiza Classificação Top 10 por Área / Habilidade
             renderTop10Ranking(list);
 
-            // Distribuição por nível (0 a 4)
             const levelCounts = [0, 0, 0, 0, 0];
             list.forEach((op) => {
                 const l = Math.max(0, Math.min(4, parseInt(op.nivelGeral, 10) || 0));
@@ -2371,7 +3032,6 @@
                 `;
             }).join('');
 
-            // Cobertura por habilidade e gargalo
             const skillsSet = new Set(skillCatalog);
             list.forEach((o) => Object.keys(o.habilidades || {}).forEach((s) => skillsSet.add(s)));
             const skillsArr = Array.from(skillsSet);
@@ -2415,11 +3075,9 @@
                 `;
             }).join('');
 
-            // Lotação e Função
             renderGroupBars('chartLotacaoBreakdown', list, (o) => o.lotacao || 'Não informada', total);
             renderGroupBars('chartFuncaoBreakdown', list, (o) => o.funcao || 'Não informada', total);
 
-            // Tabela filtrada
             const tbody = document.getElementById('dashOperatorsTableBody');
             if (list.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs" style="color: var(--text-muted);">Nenhum colaborador corresponde aos filtros.</td></tr>`;
@@ -2706,6 +3364,7 @@
                 renderDashboard();
             } else if (tabName === 'gestao') {
                 renderManagementList();
+                renderTeamSimulator();
             }
         }
 
